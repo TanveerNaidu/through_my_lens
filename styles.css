@@ -388,9 +388,12 @@ body.grain-on .grain { opacity: 0.045; }
 }
 .gallery::-webkit-scrollbar { display: none; }
 .gallery.dragging { cursor: grabbing; scroll-snap-type: none; }
-.frame { scroll-snap-align: center; flex: 0 0 auto; width: clamp(260px, 38vw, 560px); }
+.frame { --fw: clamp(260px, 38vw, 560px); scroll-snap-align: center; flex: 0 0 auto; width: var(--fw); }
 .frame .shot { width: 100%; aspect-ratio: 3/4; position: relative; overflow: hidden; }
 .frame:nth-child(even) .shot { aspect-ratio: 4/3; }
+/* Landscape frames in location galleries: scale up so their height matches the portraits (bottoms align) */
+section:not(#work) .gallery-wrap .frame:nth-child(even):not(:has(.shot[style*="3/4"])) { width: min(calc(var(--fw) * 16 / 9), 92vw); }
+section:not(#work) .gallery-wrap .frame:nth-child(even):not(:has(.shot[style*="3/4"])) .shot { aspect-ratio: auto; height: calc(var(--fw) * 4 / 3); }
 .frame image-slot { width: 100%; height: 100%; pointer-events: none; }
 /* Real images inside frames */
 .frame-img {
@@ -751,7 +754,7 @@ img.frame-img, img.hero-img, img.feature-bg-img {
 
 /* ---- Gallery frames ---------------------------------------- */
 @media (max-width: 600px) {
-  .frame { width: clamp(220px, 80vw, 340px); }
+  .frame { --fw: clamp(220px, 80vw, 340px); }
   #work .frame { width: clamp(200px, 66vw, 300px); }
   .frame-meta .ttl { font-size: 15px; }
   .gallery-foot { flex-wrap: wrap; gap: 10px; }

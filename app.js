@@ -36,7 +36,7 @@
     scenePreview();
     lightbox();
     mobileMenu();
-    customCursor();
+    if (!window.__vfCursor) customCursor();   /* pages that load cursor.js use the shared viewfinder cursor instead */
     seamlessVideo();
     liquidText();
     autoScrollGalleries();
@@ -835,19 +835,26 @@
       }
 
       /* ---- Tick: only advances when user is fully hands-off ---- */
-      function tick() {
+      /* iOS Safari rounds scrollLeft to whole pixels, so "+= 0.6" was rounded
+         away every frame and the gallery never moved. Track position in a float
+         and advance by elapsed time so speed is identical at 60Hz and 120Hz. */
+      let pos = g.scrollLeft, last = performance.now();
+      g.addEventListener('scroll', () => { if (Math.abs(g.scrollLeft - pos) > 2) pos = g.scrollLeft; }, { passive: true });
+      function tick(now) {
+        const dt = Math.min(now - last, 64); last = now;
         if (!stopped && !paused && !rewinding && !pointerDown) {
           const max = g.scrollWidth - g.clientWidth;
           if (max > 0) {
-            g.scrollLeft += SPEED;
-            if (g.scrollLeft >= max - 2) {
+            pos = Math.min(max, pos + SPEED * 60 * dt / 1000);
+            g.scrollLeft = pos;
+            if (pos >= max - 1) {
               paused = true;
               rewindTimer = setTimeout(() => {
                 if (!stopped) { paused = false; smoothRewind(g.scrollLeft, 1800); }
               }, 2000);
             }
           }
-        }
+        } else pos = g.scrollLeft;
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);

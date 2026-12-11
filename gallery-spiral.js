@@ -3,6 +3,8 @@
 
   /* Every photograph on the site: src, title, scene, home section */
   const PHOTOS = window.TML_PHOTOS || [];
+  /* responsive WebP variants (img-sets.js): phones fetch ~100KB files instead of full-size originals */
+  const setSS = (img, src, sizes) => { const ss = window.TML_SS ? window.TML_SS(src) : ""; if (ss) { img.sizes = sizes; img.srcset = ss; } };
 
   const N = PHOTOS.length;
   const STEP = 360 / 8;             /* 8 frames per revolution → 3 turns,
@@ -23,12 +25,18 @@
 
   elTotal.textContent = String(N).padStart(2, "0");
 
+  /* chapters, in home-page order, straight from the shared photo list (site-data.js) */
+  const CATS = [];
+  PHOTOS.forEach((p) => { if (CATS.indexOf(p.c) < 0) CATS.push(p.c); });
+  if (rail && !rail.children.length) CATS.forEach((c) => { const a = document.createElement("a"); a.href = "#"; a.dataset.cat = c; a.textContent = c; rail.appendChild(a); });
+
   /* ---- Reduced-motion fallback: plain captioned list ---- */
-  if (reduce) {
+  if (reduce && !window.matchMedia("(max-width: 700px)").matches) {
     PHOTOS.forEach((p, i) => {
       const f = document.createElement("figure");
       const img = document.createElement("img");
-      img.src = p.src; img.alt = p.t; img.loading = "lazy";
+      setSS(img, p.src, "100vw");
+      img.src = p.src; img.alt = p.a || p.t; img.loading = "lazy";
       const cap = document.createElement("figcaption");
       cap.textContent = String(i + 1).padStart(2, "0") + " — " + p.t + " · " + p.c;
       f.appendChild(img); f.appendChild(cap);
@@ -46,14 +54,121 @@
      from rendering via content-visibility so their images don't stay decoded.
      Desktop is untouched (this branch returns before the helix code runs). ---- */
   if (window.matchMedia("(max-width: 700px)").matches) {
-    buildMobileScroll();
+    buildMobileGrid();
     return;
+  }
+
+  /* ---- MOBILE (current): the "every frame" contact sheet ----
+     Same reading as Scene.html with no chapter picked: a two-column masonry of
+     every photograph at its native aspect ratio, captioned, revealed on scroll.
+     No heading, no 3D. Tapping a frame opens it full-screen right here (swipe or
+     arrows to move through the set) instead of leaving the page. */
+  function buildMobileGrid() {
+    document.body.classList.add("sg-grid");
+    const wrap = document.createElement("main");
+    wrap.className = "eg-wrap";
+    const flow = document.createElement("div");
+    flow.className = "eg-flow";
+    wrap.appendChild(flow);
+    document.body.appendChild(wrap);
+
+    const ROW = 8, GAP = 8;   /* must match .eg-flow grid-auto-rows / gap */
+    const tiles = [];
+    PHOTOS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "eg-item";
+      b.setAttribute("aria-label", "Open " + p.t + " — " + p.c);
+      const img = document.createElement("img");
+      setSS(img, p.src, "50vw");
+      img.src = p.src; img.alt = p.a || p.t;
+      img.loading = i < 4 ? "eager" : "lazy";
+      img.decoding = "async";
+      const cap = document.createElement("span");
+      cap.className = "eg-cap";
+      cap.innerHTML = '<span class="no">/ ' + String(i + 1).padStart(2, "0") + '</span><span class="t"></span>';
+      cap.querySelector(".t").textContent = p.t;
+      b.appendChild(img); b.appendChild(cap);
+      b.addEventListener("click", () => openView(i, b));
+      flow.appendChild(b);
+      tiles.push({ el: b, img: img, ar: window.TML_AR ? window.TML_AR(p.src) : 0 });
+    });
+
+    /* span from the known aspect ratio right away, so unloaded tiles hold their space and lazy-loading works */
+    const size = (t) => {
+      const w = t.img.naturalWidth, h = t.img.naturalHeight, ar = w && h ? w / h : t.ar;
+      if (!ar) return;
+      t.el.style.gridRowEnd = "span " + Math.ceil((t.el.clientWidth / ar + GAP) / (ROW + GAP));
+    };
+    tiles.forEach(size);
+    tiles.forEach((t) => { if (t.img.complete && t.img.naturalWidth) size(t); else t.img.addEventListener("load", () => size(t)); });
+    let rt;
+    window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => tiles.forEach(size), 120); });
+
+    /* reveal + live counter (the frame crossing the middle of the screen) */
+    const rev = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); rev.unobserve(en.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    const mid = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) elNow.textContent = String(tiles.findIndex((t) => t.el === en.target) + 1).padStart(2, "0"); }), { rootMargin: "-48% 0px -48% 0px" });
+    tiles.forEach((t) => { rev.observe(t.el); mid.observe(t.el); });
+
+    /* ---- full-screen viewer ---- */
+    const lb = document.createElement("div");
+    lb.className = "eg-lb";
+    lb.hidden = true;
+    lb.setAttribute("role", "dialog");
+    lb.setAttribute("aria-modal", "true");
+    lb.setAttribute("aria-label", "Photo viewer");
+    lb.innerHTML =
+      '<button type="button" class="eg-x" aria-label="Close photo">✕</button>' +
+      '<figure class="eg-fig"><img alt="" /><figcaption><span class="k"></span><span class="t"></span><span class="m"></span></figcaption></figure>' +
+      '<button type="button" class="eg-nav eg-prev" aria-label="Previous photo">←</button>' +
+      '<span class="eg-pos"></span>' +
+      '<button type="button" class="eg-nav eg-next" aria-label="Next photo">→</button>';
+    document.body.appendChild(lb);
+    const lImg = lb.querySelector("img"), lK = lb.querySelector(".k"), lT = lb.querySelector("figcaption .t"), lM = lb.querySelector(".m"), lPos = lb.querySelector(".eg-pos");
+    let cur = 0, from = null, ht = 0;
+    const show = (i) => {
+      cur = (i + N) % N;
+      const p = PHOTOS[cur];
+      lImg.classList.remove("on");
+      lImg.onload = () => lImg.classList.add("on");
+      lImg.removeAttribute("srcset"); setSS(lImg, p.src, "100vw");
+      lImg.src = p.src; lImg.alt = p.a || p.t;
+      if (lImg.complete && lImg.naturalWidth) lImg.classList.add("on");
+      lK.textContent = p.c; lT.textContent = p.t; lM.textContent = p.m || "";
+      lPos.textContent = String(cur + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0");
+    };
+    function openView(i, btn) {
+      clearTimeout(ht); from = btn; show(i);
+      lb.hidden = false; document.body.style.overflow = "hidden";
+      requestAnimationFrame(() => lb.classList.add("open"));
+    }
+    const closeView = () => {
+      lb.classList.remove("open"); document.body.style.overflow = "";
+      ht = setTimeout(() => { lb.hidden = true; }, 300);
+      if (from) from.focus({ preventScroll: true });
+    };
+    lb.querySelector(".eg-x").addEventListener("click", closeView);
+    lb.querySelector(".eg-prev").addEventListener("click", () => show(cur - 1));
+    lb.querySelector(".eg-next").addEventListener("click", () => show(cur + 1));
+    lb.addEventListener("click", (e) => { if (e.target === lb) closeView(); });
+    window.addEventListener("keydown", (e) => {
+      if (lb.hidden) return;
+      if (e.key === "Escape") closeView(); else if (e.key === "ArrowLeft") show(cur - 1); else if (e.key === "ArrowRight") show(cur + 1);
+    });
+    let sx = 0, sy = 0;
+    lb.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) show(cur + (dx < 0 ? 1 : -1));
+      else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) closeView();   /* swipe down to close */
+    }, { passive: true });
   }
 
   function buildMobileScroll() {
     document.body.classList.add("sg-scroll");
+    buildBrutalShapes();
 
-    const SCENES = ["Selected Work", "Johannesburg", "Cape Town", "India", "Nature", "Street"];
+    const SCENES = CATS;
 
     const track = document.createElement("div");
     track.className = "mg-track";
@@ -61,10 +176,10 @@
     PHOTOS.forEach((p, i) => {
       const card = document.createElement("a");
       card.className = "mg-card";
-      card.href = "Scene.html?cat=" + encodeURIComponent(p.h);
+      card.href = "scene.html?cat=" + encodeURIComponent(p.h);
       card.setAttribute("aria-label", p.t + " — " + p.c);
       card.innerHTML =
-        '<img class="mg-photo" src="' + p.src + '" alt="' + p.t + '" decoding="async" ' +
+        '<img class="mg-photo" src="' + p.src + '" alt="' + String(p.a || p.t).replace(/"/g, "&quot;") + '" decoding="async" ' +
           (i < 2 ? 'fetchpriority="high"' : 'loading="lazy"') + ">" +
         '<span class="mg-no">/ ' + String(i + 1).padStart(2, "0") + "</span>" +
         '<div class="mg-cap">' +
@@ -136,16 +251,84 @@
     }, { passive: true });
   }
 
+  /* ---- Brutalist scroll-kinetic background (mobile full list only) ----
+     A handful of raw geometric blocks — square outline, solid bar, a cross,
+     a triangle, a rule — fixed to the viewport behind the photo column.
+     Each drifts and spins on its own sine-driven path keyed off scroll
+     position, so the motion is continuous and reversible (scroll up, it
+     runs backward) rather than a one-shot entrance animation. No 3D, no
+     blur: flat fills/outlines only. Skips entirely under reduced motion. */
+  function buildBrutalShapes() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const SHAPE_DEFS = {
+      "sq":      { vb: "0 0 58 58",   d: "M29,2 C45,2 56,15 56,29 C56,45 45,56 29,56 C13,56 2,45 2,29 C2,13 13,2 29,2 Z", op: 0.55 },
+      "bar":     { vb: "0 0 140 14",  d: "M0,7 C35,-4 70,18 105,4 C122,-3 132,10 140,7", op: 0.5 },
+      "cross-a": { vb: "0 0 40 10",   d: "M0,5 C10,-2 20,12 30,5 C35,1 38,8 40,5", op: 0.6 },
+      "cross-b": { vb: "0 0 10 40",   d: "M5,0 C-2,10 12,20 5,30 C1,35 8,38 5,40", op: 0.6 },
+      "tri":     { vb: "0 0 60 20",   d: "M0,20 C15,5 30,25 45,8 C52,1 56,10 60,3", op: 0.5 },
+      "rule":    { vb: "0 0 220 16",  d: "M0,8 C30,-6 55,20 85,6 C115,-8 140,20 170,4 C185,-4 200,14 220,8", op: 0.35 },
+    };
+
+    const bg = document.createElement("div");
+    bg.className = "mg-bg";
+    bg.setAttribute("aria-hidden", "true");
+    const specs = [
+      { cls: "sq",     ax: 5,  ay: 12, freq: 0.0021, rot: 0.05,  baseRot: 6   },
+      { cls: "bar",    ax: 9,  ay: 4,  freq: 0.0015, rot: -0.03, baseRot: -3  },
+      { cls: "cross-a",ax: 4,  ay: 8,  freq: 0.0032, rot: 0.08,  baseRot: 0   },
+      { cls: "cross-b",ax: 4,  ay: 8,  freq: 0.0032, rot: 0.08,  baseRot: 90  },
+      { cls: "tri",    ax: 7,  ay: 11, freq: 0.0018, rot: -0.06, baseRot: 32  },
+      { cls: "rule",   ax: 13, ay: 3,  freq: 0.0026, rot: 0,     baseRot: 0   },
+    ];
+    const shapes = specs.map((s) => {
+      const def = SHAPE_DEFS[s.cls];
+      const el = document.createElementNS(svgNS, "svg");
+      el.setAttribute("viewBox", def.vb);
+      el.setAttribute("preserveAspectRatio", "none");
+      el.classList.add("mg-shape", s.cls);
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", def.d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "rgba(255,255,255," + def.op + ")");
+      path.setAttribute("stroke-width", "1");
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      path.setAttribute("stroke-linecap", "round");
+      el.appendChild(path);
+      bg.appendChild(el);
+      return Object.assign({ el }, s);
+    });
+    document.body.appendChild(bg);
+
+    let ticking = false;
+    function render() {
+      const y = window.scrollY || window.pageYOffset || 0;
+      shapes.forEach((s) => {
+        const tx = Math.sin(y * s.freq) * s.ax;
+        const ty = Math.cos(y * s.freq * 1.3) * s.ay;
+        const rot = s.baseRot + ((y * s.rot) % 360);
+        s.el.style.transform = "translate(" + tx.toFixed(2) + "vw, " + ty.toFixed(2) + "vh) rotate(" + rot.toFixed(1) + "deg)";
+      });
+      ticking = false;
+    }
+    render();
+    window.addEventListener("scroll", () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(render); }
+    }, { passive: true });
+  }
+
   /* ---- Build the helix ---- */
   const cards = [];
   const imgs = [];
   PHOTOS.forEach((p, i) => {
     const card = document.createElement("a");
     card.className = "sg-card";
-    card.href = "Scene.html?cat=" + encodeURIComponent(p.h);
+    card.href = "scene.html?cat=" + encodeURIComponent(p.h) + "#" + encodeURIComponent(p.h);   /* hash too: some hosts drop the query on navigation */
     card.setAttribute("aria-label", p.t + " — " + p.c);
     const im = document.createElement("img");
-    im.src = p.src; im.alt = p.t;
+    setSS(im, p.src, "(max-width:1100px) 30vw, 20vw");
+    im.src = p.src; im.alt = p.a || p.t;
     im.loading = i < 14 ? "eager" : "lazy";
     im.decoding = "async";
     card.appendChild(im);
