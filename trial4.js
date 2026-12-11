@@ -1,7 +1,6 @@
 /* Through My Lens — home page. Data-driven: add photos or chapters in site-data.js and every layout (and the Full Gallery) adapts. */
 (function () {
-  if (window.__TML_MOB) return;   /* phones run mobile.js instead */
-  document.documentElement.classList.remove("mob");   /* phone edition missing or failed: show the full site */
+  if (document.getElementById("m")) return;   /* an older cached page already handed phones to mobile.js: leave it alone */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";   /* always open on the hero, not where the last visit ended */
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -65,11 +64,12 @@
   ].join("");
   const names = CH.map((c) => `<span>${esc(c.name)}</span>`).join(""); $("#tm").innerHTML = names + names + names + names;
   const third = (k) => ALL.filter((_, i) => i % 3 === k), floorRow = (l) => { let hh = []; while (hh.length < 14) hh = hh.concat(l); return [...hh, ...hh].map((p) => `<img src="${p.src}" alt="" loading="lazy" decoding="async" />`).join(""); };
-  [0, 1, 2].forEach((k) => { $("#row" + (k + 1)).innerHTML = floorRow(third(k)); });
+  const PHONE = matchMedia("(max-width: 860px)").matches;   /* phones: fewer moving image rows = far less memory, no tab reloads */
+  [0, 1, 2].forEach((k) => { if (PHONE && k === 2) return; $("#row" + (k + 1)).innerHTML = floorRow(third(k)); });
   const mqRow = (list) => { let h = list.slice(); while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
   /* three rows of prints above "Let's make something", each a different third of the photos, alternating direction and speed */
   const mqs = [ALL.filter((_, i) => i % 3 === 0), ALL.filter((_, i) => i % 3 === 1).reverse(), ALL.filter((_, i) => i % 3 === 2)];
-  mqs.forEach((list, k) => { const el = $("#mq" + (k + 1)); if (!el) return; el.innerHTML = mqRow(list); el.style.setProperty("--dur", Math.max(10, list.length) * [9, 10, 8][k] + "s"); });
+  mqs.forEach((list, k) => { const el = $("#mq" + (k + 1)); if (!el) return; if (PHONE && k > 0) { el.parentElement.style.display = "none"; return; } el.innerHTML = mqRow(list); el.style.setProperty("--dur", Math.max(10, list.length) * [9, 10, 8][k] + "s"); });
 
   /* hero field: one print per chapter in turn, scattered in depth */
   const mobQ = matchMedia("(max-width: 860px)");
@@ -88,7 +88,7 @@
   /* ---------- sharp, light images: Lanczos-resized WebP variants, picked per screen size and pixel density ---------- */
   const VAR = { "mo-ship-1400.jpg": "mo-ship", "nat-sunset-1400.jpg": "nat-sunset", "kas-summit.jpg": "kas-summit", "ind-gate-1200.jpg": "ind-gate", "kas-road-1200.jpg": "kas-road", "mc-gwagon-1200.jpg": "mc-gwagon", "mc-heli-1200.jpg": "mc-heli", "mc-tracker-1200.jpg": "mc-tracker" }, VW = { "mo-ship": [800, 1400, 2000], "nat-sunset": [800, 1400, 2000], "kas-summit": [1000, 1800, 2800], "ind-gate": [800, 1200, 1717], "kas-road": [800, 1200, 1800], "mc-gwagon": [800, 1200, 1685], "mc-heli": [800, 1200, 1717], "mc-tracker": [800, 1200, 1717] };
   const ssOf = (s) => { const k = VAR[bs(s)]; return k ? VW[k].map((w) => `${k}-${w}.webp ${w}w`).join(", ") : (window.TML_SS ? TML_SS(s) : ""); };
-  const sizesOf = (im) => im.closest(".vs-s,.du-bg,.zm-win,.zm-next,.hero-bg") ? "100vw" : im.closest(".ab-in,.ch-strip,.mq,.ct-row,.sa-prev,.sa-th,.sd-line,.fp,.ix-side") ? "(max-width:860px) 50vw, 25vw" : "(max-width:860px) 90vw, 50vw";
+  const sizesOf = (im) => im.closest(".vs-s,.du-bg,.zm-win,.zm-next,.hero-bg") ? "100vw" : im.closest(".ch-strip,.mq,.ct-row,.sa-th,.sd-line") ? "(max-width:860px) 150px, 16vw" : im.closest(".ab-in,.sa-prev,.fp,.ix-side") ? "(max-width:860px) 36vw, 22vw" : "(max-width:860px) 62vw, 50vw";
   const applySS = (root) => $$("img", root).forEach((im) => { if (im.srcset) return; const v = ssOf(im.getAttribute("src") || ""); if (v) { im.sizes = sizesOf(im); im.srcset = v; } });
   applySS(document);
   /* ---------- images: fade in, learn real ratio ---------- */
@@ -228,7 +228,7 @@
       const enter = clamp(1 - r.top / vh), p = clamp(-r.top / Math.max(1, r.height - vh));
       /* click-in: once a third of the section is on screen it snaps into place and the gate opens on its own (timed, not scroll-linked) */
       const down = scrollY > (RD.y ?? scrollY); RD.y = scrollY;
-      if (enter > 0.3 && !RD.tg) { RD.tg = 1; rdS.classList.add("open"); if (r.top < -vh * 0.5) RD.o = 1;   /* landed mid-section (reload / jump): start fully open */ if (down && r.top > 2 && r.top < vh * 0.75 && performance.now() > (RD.noSnap || 0)) scrollTo({ top: r.top + scrollY, behavior: reduce ? "auto" : "smooth" }); }
+      if (enter > 0.3 && !RD.tg) { RD.tg = 1; rdS.classList.add("open"); if (r.top < -vh * 0.5) RD.o = 1;   /* landed mid-section (reload / jump): start fully open */ if (!mob && down && r.top > 2 && r.top < vh * 0.75 && performance.now() > (RD.noSnap || 0)) scrollTo({ top: r.top + scrollY, behavior: reduce ? "auto" : "smooth" }); }
       else if (enter < 0.12 && RD.tg) { RD.tg = 0; rdS.classList.remove("open"); }
       /* two-stage film gate over ~2.6s: a thin slit (a light streak runs through it) → widens to a cinema letterbox and holds → opens to full frame */
       RD.o = reduce ? RD.tg : clamp((RD.o || 0) + (RD.tg ? dt / 2.6 : -dt / 0.9));
@@ -411,6 +411,7 @@
   });
   /* arriving with a #section in the address (e.g. "← Index" from the Full Gallery): land on it once the layout is measured */
   const landing = byHash(location.hash);
+  if (!landing) scrollTo(0, 0);
   if (landing) addEventListener("load", () => setTimeout(() => goTo(landing), 60), { once: true });
 
   /* ---------- jump to a photo inside a pinned layout ---------- */
@@ -444,22 +445,39 @@
   });
 
   const root = document.documentElement;
-  /* ---------- idle drift: after a quiet spell the page eases downward on its own; any touch, wheel, key or mouse move hands control straight back ---------- */
-  if (!reduce) {
-    const IDLE = 9000; let lastIn = performance.now(), dv = 0, acc = 0, dl = 0;
-    const wake = () => { lastIn = performance.now(); dv = 0; acc = 0; };
-    ["wheel", "touchstart", "touchmove", "pointerdown", "keydown"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") wake(); }, { passive: true });
-    document.addEventListener("visibilitychange", wake);
-    const drift = (t) => {
-      const dt = Math.min(0.05, (t - (dl || t)) / 1000); dl = t;
-      const max = document.documentElement.scrollHeight - innerHeight;
-      const ok = t - lastIn > IDLE && !document.hidden && lb.hidden && document.body.classList.contains("ready") && !root.classList.contains("lock") && scrollY < max - 2;
-      dv += ((ok ? innerHeight * (mobQ.matches ? 0.045 : 0.055) : 0) - dv) * Math.min(1, dt * 1.4);   /* ease in / out, never a jolt */
-      if (ok || dv > 0.5) { RD.noSnap = performance.now() + 600; acc += dv * dt; const s = Math.trunc(acc); if (s) { acc -= s; scrollBy(0, s); } } else acc = 0;
-      requestAnimationFrame(drift);
+
+  /* ---------- phones: when a swipe settles inside a chapter, glide into the nearest photo (never moves the page on its own otherwise) ---------- */
+  if (!reduce && mobQ.matches) {
+    let touching = false, timer = 0, lastY = scrollY, dir = 0, gliding = 0;
+    const groups = () => {
+      const G = [];
+      LYS.forEach((L) => {
+        if (L.type === "wall" || L.type === "mosaic") return;
+        const n = L.items.length, top = L.el.getBoundingClientRect().top + scrollY, run = L.el.offsetHeight - innerHeight;
+        if (n > 1 && run > 0) G.push(Array.from({ length: n }, (_, i) => Math.round(top + run * i / (n - 1))));
+      });
+      const mx = $(".mx"), rows = mx ? $$(".mx-row", mx) : [];
+      if (rows.length > 1) { const top = mx.getBoundingClientRect().top + scrollY, h = rows[0].offsetHeight; G.push(rows.map((_, i) => Math.round(top + i * h))); }
+      return G;
     };
-    requestAnimationFrame(drift);
+    const settle = () => {
+      if (touching || !lb.hidden || root.classList.contains("lock")) return;
+      const y = scrollY;
+      for (const T of groups()) {
+        if (y < T[0] - 2 || y > T[T.length - 1] + 2) continue;
+        let a = 0; while (a < T.length - 1 && T[a + 1] <= y) a++;
+        const b = Math.min(T.length - 1, a + 1), span = T[b] - T[a] || 1, f = (y - T[a]) / span;
+        /* a light flick is enough: past 22% going down (or 78% going up) it moves on to the next photo */
+        const to = dir > 0 ? (f > 0.22 ? T[b] : T[a]) : (f > 0.78 ? T[b] : T[a]);
+        if (Math.abs(to - y) > 2) { gliding = performance.now(); scrollTo({ top: to, behavior: "smooth" }); }
+        return;
+      }
+    };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(settle, 140); };
+    addEventListener("touchstart", () => { touching = true; clearTimeout(timer); }, { passive: true });
+    addEventListener("touchend", () => { touching = false; arm(); }, { passive: true });
+    addEventListener("touchcancel", () => { touching = false; arm(); }, { passive: true });
+    addEventListener("scroll", () => { const y = scrollY; if (performance.now() - gliding > 700 && Math.abs(y - lastY) > 1) dir = y > lastY ? 1 : -1; lastY = y; if (!touching) arm(); }, { passive: true });
   }
 
   /* ---------- intro ---------- */

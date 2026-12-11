@@ -707,3 +707,11 @@ html.has-cur,html.has-cur *{cursor:none!important}
 .ct-duo .ct-vf{height:min(30svh,58vw)}
 .ct-duo .ct-big{padding-top:clamp(18px,3svh,32px);font-size:min(14vw,10svh)}
 }
+
+/* ---- phones: keep memory low so the browser never has to reload the tab ----
+   no permanent compositor layers (elements still get one while they actually move),
+   and chapters that are off screen are not rendered at all until you get near them */
+@media (max-width:860px){
+*,*::before,*::after{will-change:auto!important}
+.ly,.zoom{content-visibility:auto}
+}
