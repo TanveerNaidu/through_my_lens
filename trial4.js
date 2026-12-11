@@ -1,5 +1,8 @@
 /* Through My Lens — home page. Data-driven: add photos or chapters in site-data.js and every layout (and the Full Gallery) adapts. */
 (function () {
+  if (window.__TML_MOB) return;   /* phones run mobile.js instead */
+  document.documentElement.classList.remove("mob");   /* phone edition missing or failed: show the full site */
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";   /* always open on the hero, not where the last visit ended */
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
