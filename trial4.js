@@ -73,6 +73,11 @@
 
   /* hero field: one print per chapter in turn, scattered in depth */
   const mobQ = matchMedia("(max-width: 860px)");
+  /* phones: one fixed screen height. Chrome's address bar slides in and out while you scroll and changes innerHeight;
+     using that would nudge every scene and re-measure the page mid-scroll (the jitter and jumps). 100svh never changes. */
+  const svhProbe = document.createElement("div"); svhProbe.style.cssText = "position:absolute;left:0;top:0;width:1px;height:100svh;visibility:hidden;pointer-events:none"; document.body.appendChild(svhProbe);
+  let SVH = svhProbe.offsetHeight || innerHeight;
+  const VH = () => (mobQ.matches ? SVH : innerHeight);
   const fieldEl = $("#field"), FN = Math.min(ALL.length, mobQ.matches ? 9 : 16), picks = [];
   /* hand-picked mix for the opening field (phones show the first 9); anything missing is topped up chapter by chapter */
   const HERO = ["kas-summit.jpg", "mc-heli-1200.jpg", "nat-sunset-1400.jpg", "ind-gate-1200.jpg", "ct-lions.jpg", "mc-tracker-1200.jpg", "sa-jacaranda.jpg", "kas-road-1200.jpg", "mo-ship-1400.jpg", "ct-wave.jpg", "str-911.jpg", "nat-waterfall.jpg", "work-seagull.jpg", "mc-gwagon-1200.jpg", "ct-aerial.jpg", "kas-peaks.jpg"];
@@ -116,7 +121,8 @@
   let ST = null;
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
   const _m = measure; measure = function () { _m(); measureStreet(); };
-  measure(); addEventListener("resize", remeasure); addEventListener("load", measure);
+  let lastW = innerWidth;
+  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
   if (window.ResizeObserver) new ResizeObserver(remeasure).observe(document.documentElement);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -145,7 +151,7 @@
   const prog = (el, vh) => { const r = el.getBoundingClientRect(); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
   function frame(t) {
     const dt = Math.min(0.05, Math.max(0.001, (t - (lastT || t - 16)) / 1000)); lastT = t;
-    const vw = innerWidth, vh = innerHeight, mob = mobQ.matches, k = reduce || snap ? 1 : 1 - Math.exp(-dt * 6.5), T = reduce ? 0 : t / 1000;
+    const vw = innerWidth, vh = VH(), mob = mobQ.matches, k = reduce || snap || mob ? 1 : 1 - Math.exp(-dt * 6.5), T = reduce ? 0 : t / 1000;
     progEl.style.transform = `scaleX(${clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4)})`;
     pmx += (mx - pmx) * 0.06; pmy += (my - pmy) * 0.06;
     if (!reduce) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; root0x.style.setProperty("--sk", clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(3) + "deg"); root0x.style.setProperty("--tx", (pmx * 6).toFixed(2) + "px"); }
@@ -446,38 +452,89 @@
 
   const root = document.documentElement;
 
-  /* ---------- phones: when a swipe settles inside a chapter, glide into the nearest photo (never moves the page on its own otherwise) ---------- */
-  if (!reduce && mobQ.matches) {
-    let touching = false, timer = 0, lastY = scrollY, dir = 0, gliding = 0;
-    const groups = () => {
-      const G = [];
+  /* ---------- phones: chapters turn like pages ----------
+     Inside a chapter one swipe = one photo, eased in over ~0.65s (the finger drags it a little so it feels attached).
+     A fast fling from outside is caught at the chapter's first (or last) photo instead of flying past several.
+     At a chapter's first/last photo, swiping outward scrolls normally, so you can always leave. Nothing moves by itself. */
+  if (mobQ.matches && !reduce) {
+    root.style.overflowAnchor = "none";
+    let fromG = null, idleT = 0, G = [], anim = 0, pg = null, sy = 0, sx = 0, s0 = 0, idx = 0, decided = false, down = false, lastY = scrollY, vT = 0, vY = 0, vel = 0;
+    const build = () => {
+      const vh = SVH, g = [], abs = (el) => el.getBoundingClientRect().top + scrollY;
+      const H = $("#hero"); if (H) g.push([0, Math.round((H.offsetHeight - vh) * 0.97)]);
+      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, 0.5, 1].map((f) => Math.round(zt + zr * f))); }   /* second look: open, then hand over to the first chapter */
       LYS.forEach((L) => {
-        if (L.type === "wall" || L.type === "mosaic") return;
-        const n = L.items.length, top = L.el.getBoundingClientRect().top + scrollY, run = L.el.offsetHeight - innerHeight;
-        if (n > 1 && run > 0) G.push(Array.from({ length: n }, (_, i) => Math.round(top + run * i / (n - 1))));
+        if (L.type === "mosaic") return;
+        const n = L.type === "wall" ? $$(".print", L.el).length || L.items.length : L.items.length, top = abs(L.el), run = L.el.offsetHeight - vh;
+        if (n > 1 && run > 0) g.push(Array.from({ length: n }, (_, i) => Math.round(top + run * i / (n - 1))));
       });
       const mx = $(".mx"), rows = mx ? $$(".mx-row", mx) : [];
-      if (rows.length > 1) { const top = mx.getBoundingClientRect().top + scrollY, h = rows[0].offsetHeight; G.push(rows.map((_, i) => Math.round(top + i * h))); }
-      return G;
+      if (rows.length > 1) { const top = abs(mx), h = rows[0].offsetHeight; g.push(rows.map((_, i) => Math.round(top + i * h))); }
+      G = g.sort((a, b) => a[0] - b[0]);
     };
-    const settle = () => {
-      if (touching || !lb.hidden || root.classList.contains("lock")) return;
-      const y = scrollY;
-      for (const T of groups()) {
-        if (y < T[0] - 2 || y > T[T.length - 1] + 2) continue;
-        let a = 0; while (a < T.length - 1 && T[a + 1] <= y) a++;
-        const b = Math.min(T.length - 1, a + 1), span = T[b] - T[a] || 1, f = (y - T[a]) / span;
-        /* a light flick is enough: past 22% going down (or 78% going up) it moves on to the next photo */
-        const to = dir > 0 ? (f > 0.22 ? T[b] : T[a]) : (f > 0.78 ? T[b] : T[a]);
-        if (Math.abs(to - y) > 2) { gliding = performance.now(); scrollTo({ top: to, behavior: "smooth" }); }
-        return;
+    const near = (T, y) => { let b = 0; T.forEach((t, i) => { if (Math.abs(t - y) < Math.abs(T[b] - y)) b = i; }); return b; };
+    const stop = () => { cancelAnimationFrame(anim); anim = 0; };
+    const glide = (to, dur) => {
+      stop(); const from = scrollY, d = to - from, t0 = performance.now(); if (Math.abs(d) < 1) return;
+      dur = dur || Math.max(560, Math.min(1100, 480 + Math.abs(d) / SVH * 130));   /* longer moves (the zoom) take a little longer */
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); scrollTo(0, from + d * e); if (k < 1) anim = requestAnimationFrame(step); else anim = 0; };
+      anim = requestAnimationFrame(step);
+    };
+    const groupAt = (y) => G.find((T) => y >= T[0] - 2 && y <= T[T.length - 1] + 2) || null;
+    addEventListener("load", build); setTimeout(build, 600); addEventListener("resize", () => setTimeout(build, 200));
+    addEventListener("touchstart", (e) => {
+      if (!lb.hidden || root.classList.contains("lock") || e.touches.length > 1) { pg = null; return; }
+      stop(); build(); down = true;
+      const y = scrollY; pg = groupAt(y); fromG = pg; s0 = y; decided = false;
+      if (pg) { idx = near(pg, y); sy = e.touches[0].clientY; sx = e.touches[0].clientX; s0 = y; vT = performance.now(); vY = sy; vel = 0; }
+    }, { passive: true });
+    addEventListener("touchmove", (e) => {
+      if (!pg) return;
+      const cy = e.touches[0].clientY, dy = sy - cy, dx = sx - e.touches[0].clientX;
+      if (!decided) {
+        if (Math.abs(dy) < 3 && Math.abs(dx) < 3) { if (e.cancelable) e.preventDefault(); return; }
+        if (Math.abs(dx) > Math.abs(dy) * 1.4) { pg = null; return; }   /* sideways: leave it to the page */
+        const atStartUp = idx === 0 && dy < 0 && Math.abs(s0 - pg[0]) < 4, atEndDown = idx === pg.length - 1 && dy > 0 && Math.abs(s0 - pg[pg.length - 1]) < 4;
+        if (atStartUp || atEndDown) { pg = null; return; }   /* leaving the chapter: normal scrolling */
+        decided = true;
       }
+      if (e.cancelable) e.preventDefault();
+      const lo = pg[Math.max(0, idx - 1)], hi = pg[Math.min(pg.length - 1, idx + 1)];
+      scrollTo(0, Math.max(lo, Math.min(hi, s0 + dy * 0.45)));
+      const now = performance.now(); if (now - vT > 0) { vel = (vY - cy) / (now - vT); vT = now; vY = cy; }
+    }, { passive: false });
+    const end = () => {
+      down = false;
+      if (pg && decided) {
+        const dy = scrollY - s0, flick = Math.abs(vel) > 0.35 ? Math.sign(vel) : 0, dir = flick || (Math.abs(dy) > 28 ? Math.sign(dy) : 0);
+        const to = Math.max(0, Math.min(pg.length - 1, idx + dir)); glide(pg[to]);
+      } else if (!anim) {
+        /* a free drag that already crossed into a chapter: stop right there (before any fling) and ease onto its first/last photo */
+        const y = scrollY, T = groupAt(y);
+        if (T && T !== fromG) { fromG = T; glide(y >= s0 ? T[0] : T[T.length - 1]); }
+        else { clearTimeout(idleT); idleT = setTimeout(onIdle, 160); }
+      }
+      pg = null; decided = false;
     };
-    const arm = () => { clearTimeout(timer); timer = setTimeout(settle, 140); };
-    addEventListener("touchstart", () => { touching = true; clearTimeout(timer); }, { passive: true });
-    addEventListener("touchend", () => { touching = false; arm(); }, { passive: true });
-    addEventListener("touchcancel", () => { touching = false; arm(); }, { passive: true });
-    addEventListener("scroll", () => { const y = scrollY; if (performance.now() - gliding > 700 && Math.abs(y - lastY) > 1) dir = y > lastY ? 1 : -1; lastY = y; if (!touching) arm(); }, { passive: true });
+    addEventListener("touchend", end, { passive: true }); addEventListener("touchcancel", end, { passive: true });
+    /* catch momentum: a fling that crosses into a chapter stops on its first photo (or last, going up) */
+    /* once a free scroll comes to rest inside a chapter, ease onto a photo: the first one if you arrived from above
+       (the last if from below), otherwise the nearest */
+    const onIdle = () => {
+      if (down || anim || !lb.hidden || performance.now() < (RD.noSnap || 0)) return;
+      const y = scrollY, T = groupAt(y); if (!T) { fromG = null; return; }
+      const to = T !== fromG ? (y >= s0 ? T[0] : T[T.length - 1]) : T[near(T, y)];
+      fromG = T; if (Math.abs(to - y) > 2) glide(to);
+    };
+    addEventListener("scroll", () => {
+      const y = scrollY, py = lastY; lastY = y;
+      if (!down && !anim) { clearTimeout(idleT); idleT = setTimeout(onIdle, 130); }
+      if (down || anim || performance.now() < (RD.noSnap || 0) || Math.abs(y - py) > SVH * 0.6) return;
+      for (const T of G) {
+        if (py < T[0] - 2 && y > T[0] + 2) { scrollTo(0, T[0]); lastY = T[0]; return; }
+        const L = T[T.length - 1]; if (py > L + 2 && y < L - 2) { scrollTo(0, L); lastY = L; return; }
+      }
+    }, { passive: true });
   }
 
   /* ---------- intro ---------- */
