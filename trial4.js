@@ -120,7 +120,7 @@
   }
   let ST = null;
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
-  const _m = measure; measure = function () { _m(); measureStreet(); };
+  const _m = measure; measure = function () { _m(); measureStreet(); if (typeof frame === "function") frame.dirty = true; };
   let lastW = innerWidth;
   measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
@@ -133,7 +133,7 @@
     k[0].textContent = `${L.c.name} — ${i + 1} / ${L.c.photos.length}`; k[1].textContent = p.t; k[2].textContent = p.story || ""; k[3].textContent = p.exif || ""; if (L.word) L.word.textContent = p.t;
     /* Kashmir lockup: the frame number rolls in, the title rises word by word */
     if (L.num) { k[0].textContent = L.c.name;   /* Kashmir: no photo count, just the chapter name */ k[1].innerHTML = esc(p.t).split(" ").map((w, d) => `<span class="w"><span style="--d:${d}">${w}</span></span>`).join(" "); }
-    if (!reduce) { L.cap.classList.remove("sw"); void L.cap.offsetWidth; L.cap.classList.add("sw"); }
+    if (!reduce) { if (!L.cap.classList.contains("sw")) L.cap.classList.add("sw"); else if (L.cap.getAnimations) L.cap.getAnimations({ subtree: true }).forEach((a) => { a.cancel(); a.play(); }); else { L.cap.classList.remove("sw"); void L.cap.offsetWidth; L.cap.classList.add("sw"); } }
   }
   LYS.forEach((L) => setCap(L, 0));
 
@@ -148,13 +148,22 @@
   const ixEl = $("#index"), pinEl = $(".hero-pin");
   /* the cursor itself lives in cursor.js (shared by every page); here the mouse only drives the parallax */
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
-  const prog = (el, vh) => { const r = el.getBoundingClientRect(); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
+  /* every box is read once per frame, before anything is written, so the browser never has to lay out twice in one frame */
+  const RC = new Map(), rect = (el) => { let r = RC.get(el); if (!r) { r = el.getBoundingClientRect(); RC.set(el, r); } return r; };
+  const readAll = () => { RC.clear(); [hero, zoom, eqS, ctS, rdS].forEach((e) => e && rect(e)); LYS.forEach((L) => rect(L.el)); if (!CSS_SCROLL) strips.forEach((s) => rect(s.parentElement));
+    if (ST) { [ST.root, ST.sc, ST.sa].forEach((e) => e && rect(e)); ST.rows.forEach(rect); ST.mrows.forEach(rect); ST.prows.forEach(rect); } };
+  const prog = (el, vh) => { const r = rect(el); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
   function frame(t) {
     const dt = Math.min(0.05, Math.max(0.001, (t - (lastT || t - 16)) / 1000)); lastT = t;
-    const vw = innerWidth, vh = VH(), mob = mobQ.matches, k = reduce || snap || mob ? 1 : 1 - Math.exp(-dt * 6.5), T = reduce ? 0 : t / 1000;
+    const mob = mobQ.matches, sy = scrollY;
+    /* phones: when nothing scrolled and nothing is mid-animation, do no work at all this frame */
+    if (mob && !snap && !frame.dirty && !frame.busy && sy === frame.ly) { if (RD.playing && RD.cut && t - RD.cutAt > RD.cutLen) RD.cut(t); requestAnimationFrame(frame); return; }
+    frame.ly = sy; frame.dirty = false; frame.busy = false;
+    readAll();
+    const vw = innerWidth, vh = VH(), k = reduce || snap || mob ? 1 : 1 - Math.exp(-dt * 6.5), T = reduce || mob ? 0 : t / 1000;
     progEl.style.transform = `scaleX(${clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4)})`;
     pmx += (mx - pmx) * 0.06; pmy += (my - pmy) * 0.06;
-    if (!reduce) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; root0x.style.setProperty("--sk", clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(3) + "deg"); root0x.style.setProperty("--tx", (pmx * 6).toFixed(2) + "px"); }
+    if (!reduce && !mob) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; root0x.style.setProperty("--sk", clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(3) + "deg"); root0x.style.setProperty("--tx", (pmx * 6).toFixed(2) + "px"); }
     const h = prog(hero, vh); hs += (h.p - hs) * k;
     if (h.vis) {
       const zo = mob ? clamp(hs / 0.5) * 1550 : ease(clamp(hs / 0.7)) * 2100   /* phones: photos fly past at an even pace, no empty stretch before the index */, ie = eio(clamp((hs - (mob ? 0.46 : 0.58)) / 0.3));
@@ -172,24 +181,24 @@
       copy.style.opacity = cue.style.opacity = clamp(1 - hs * 5).toFixed(3); copy.style.transform = `translate3d(0,${(-hs * 160).toFixed(1)}px,0)`;
     }
     /* film strips: browsers with scroll-driven CSS animation run them on the compositor (no jitter); others get whole-pixel steps */
-    if (!CSS_SCROLL) strips.forEach((s) => { const r = s.parentElement.getBoundingClientRect(); if (r.bottom < 0 || r.top > vh) return; s.style.transform = `translate3d(${Math.round(-clamp((vh - r.top) / (vh + r.height)) * 0.1 * s.offsetWidth)}px,0,0)`; });
+    if (!CSS_SCROLL) strips.forEach((s) => { const r = rect(s.parentElement); if (r.bottom < 0 || r.top > vh) return; s.style.transform = `translate3d(${Math.round(-clamp((vh - r.top) / (vh + r.height)) * 0.1 * s.offsetWidth)}px,0,0)`; });
     if (ST) {
-      const r0 = ST.root.getBoundingClientRect();
+      const r0 = rect(ST.root);
       if (r0.bottom > -vh * 0.2 && r0.top < vh * 1.2) {
         if (ST.v === "list" && ST.rows.length) {
-          let best = 0, bd = 1e9; ST.rows.forEach((r, i) => { const b = r.getBoundingClientRect(), d = Math.abs(b.top + b.height / 2 - vh * 0.5); if (d < bd) { bd = d; best = i; } });
+          let best = 0, bd = 1e9; ST.rows.forEach((r, i) => { const b = rect(r), d = Math.abs(b.top + b.height / 2 - vh * 0.5); if (d < bd) { bd = d; best = i; } });
           const a = ST.hov >= 0 ? ST.hov : best;
           if (a !== ST.cur) { ST.cur = a; ST.rows.forEach((r, i) => r.classList.toggle("on", i === a)); ST.pimgs.forEach((im, i) => im.classList.toggle("on", i === a)); }
-          const rb = ST.rows[a].getBoundingClientRect(), tgt = rb.top - ST.sa.getBoundingClientRect().top + rb.height / 2;
+          const rb = rect(ST.rows[a]), tgt = rb.top - rect(ST.sa).top + rb.height / 2;
           ST.y = snap || ST.y == null ? tgt : ST.y + (tgt - ST.y) * k; ST.prev.style.transform = `translate3d(0,${ST.y.toFixed(1)}px,0)`;
         } else if (ST.v === "reel") {
           const q = prog(ST.sc, vh); ST.sp += (q.p - ST.sp) * k; ST.row.style.transform = `translate3d(${(-ST.sp * ST.over).toFixed(1)}px,0,0)`;
         } else if (ST.v === "machines" && ST.mrows.length) {
           /* each machine gets a full screen: the frame rises and straightens as it arrives, its name sweeps through behind it, the one before sinks and darkens */
           ST.mrows.forEach((row, i) => {
-            const t = row._t || (row._t = { w: row.querySelector(".mx-word span"), ph: row.querySelector(".mx-ph"), m: row.querySelector(".mx-meta") }), nx = ST.mrows[i + 1], top = row.getBoundingClientRect().top;
+            const t = row._t || (row._t = { w: row.querySelector(".mx-word span"), ph: row.querySelector(".mx-ph"), m: row.querySelector(".mx-meta") }), nx = ST.mrows[i + 1], top = rect(row).top;
             if (top > vh) return;
-            const cov = nx ? clamp(1 - nx.getBoundingClientRect().top / vh) : 0, own = clamp(1 - top / vh), po = ease(own);
+            const cov = nx ? clamp(1 - rect(nx).top / vh) : 0, own = clamp(1 - top / vh), po = ease(own);
             t.ph.style.transform = reduce ? "none" : `translate3d(0,${((1 - po) * 14).toFixed(2)}vh,0) scale(${(0.78 + 0.22 * po - cov * 0.1).toFixed(4)}) rotate(${((1 - po) * (i % 2 ? 4 : -4)).toFixed(2)}deg)`;
             if (!reduce) t.w.style.transform = `translate3d(${((1 - own) * 45 - cov * 45).toFixed(2)}vw,0,0)`;
             t.m.style.opacity = (clamp((own - 0.55) / 0.45) * clamp(1 - cov * 2.5)).toFixed(3);
@@ -199,7 +208,7 @@
         } else if (ST.v === "pile" && ST.prows.length) {
           ST.prows.forEach((row, i) => {
             const t = row._t || (row._t = { tx: row.querySelector(".sp-txt"), f: row.querySelector(".sp-f"), pile: row.querySelector(".sp-pile") }), nx = ST.prows[i + 1];
-            const cov = nx ? clamp(1 - nx.getBoundingClientRect().top / vh) : 0, own = clamp(1 - row.getBoundingClientRect().top / vh);
+            const cov = nx ? clamp(1 - rect(nx).top / vh) : 0, own = clamp(1 - rect(row).top / vh);
             t.tx.style.opacity = (clamp(1 - cov * 2.2) * clamp(own * 1.6 - 0.5)).toFixed(3);
             t.tx.style.transform = `translate3d(0,${((1 - own) * 60 - cov * 40).toFixed(1)}px,0)`;
             t.pile.style.opacity = clamp(1 - (cov - 0.25) / 0.4).toFixed(3);
@@ -223,13 +232,13 @@
         const tw = Math.min(vw * (mob ? 0.56 : 0.26), 380), th = tw / 1.5, cy = vh * 0.4, iT = (cy - th / 2) * (1 - e3), iB = (vh - cy - th / 2) * (1 - e3), iX = (vw - tw) / 2 * (1 - e3);
         zN.style.clipPath = e3 >= 1 ? "none" : `inset(${iT.toFixed(1)}px ${iX.toFixed(1)}px ${iB.toFixed(1)}px ${iX.toFixed(1)}px round ${((1 - e3) * 2).toFixed(1)}px)`;
         zN.firstElementChild.style.transform = `scale(${(1.18 - e3 * 0.18).toFixed(4)})`;
-        zL.style.top = (cy + th / 2 + vh * 0.03).toFixed(1) + "px"; zL.style.opacity = clamp(1 - e3 * 3).toFixed(3);
+        if (zL._top !== (zL._top = Math.round(cy + th / 2 + vh * 0.03))) zL.style.top = zL._top + "px";   /* only changes on resize */ zL.style.opacity = clamp(1 - e3 * 3).toFixed(3);
         zL.firstElementChild.style.transform = `translate3d(0,${((1 - eio(clamp((p - 0.4) / 0.14))) * 110).toFixed(1)}%,0)`;
         zH.style.opacity = e4.toFixed(3); zH.firstElementChild.firstElementChild.style.transform = `translate3d(0,${((1 - e4) * 104).toFixed(1)}%,0)`; zH.style.visibility = e4 > 0 ? "visible" : "hidden";
       }
     }
-    [eqS, ctS].forEach((sec) => { const r = sec.getBoundingClientRect(); if (r.top > vh || r.bottom < 0) return; const e = reduce ? 1 : ease(clamp((vh - r.top) / (vh * 0.9))); sec.style.clipPath = e >= 1 ? "none" : `inset(0 ${((1 - e) * 7).toFixed(2)}% 0 ${((1 - e) * 7).toFixed(2)}% round ${((1 - e) * 32).toFixed(1)}px)`; });
-    if (rdS && rdIn) { const r = rdS.getBoundingClientRect(); if (r.bottom > 0 && r.top < vh) {
+    [eqS, ctS].forEach((sec) => { const r = rect(sec); if (r.top > vh || r.bottom < 0) return; const e = reduce ? 1 : ease(clamp((vh - r.top) / (vh * 0.9))); sec.style.clipPath = e >= 1 ? "none" : `inset(0 ${((1 - e) * 7).toFixed(2)}% 0 ${((1 - e) * 7).toFixed(2)}% round ${((1 - e) * 32).toFixed(1)}px)`; });
+    if (rdS && rdIn) { const r = rect(rdS); if (r.bottom > 0 && r.top < vh) {
       /* opens like a film gate: a thin slit appears the moment the section enters, then widens to full screen as it pins */
       const enter = clamp(1 - r.top / vh), p = clamp(-r.top / Math.max(1, r.height - vh));
       /* click-in: once a third of the section is on screen it snaps into place and the gate opens on its own (timed, not scroll-linked) */
@@ -237,7 +246,7 @@
       if (enter > 0.3 && !RD.tg) { RD.tg = 1; rdS.classList.add("open"); if (r.top < -vh * 0.5) RD.o = 1;   /* landed mid-section (reload / jump): start fully open */ if (!mob && down && r.top > 2 && r.top < vh * 0.75 && performance.now() > (RD.noSnap || 0)) scrollTo({ top: r.top + scrollY, behavior: reduce ? "auto" : "smooth" }); }
       else if (enter < 0.12 && RD.tg) { RD.tg = 0; rdS.classList.remove("open"); }
       /* two-stage film gate over ~2.6s: a thin slit (a light streak runs through it) → widens to a cinema letterbox and holds → opens to full frame */
-      RD.o = reduce ? RD.tg : clamp((RD.o || 0) + (RD.tg ? dt / 2.6 : -dt / 0.9));
+      RD.o = reduce ? RD.tg : clamp((RD.o || 0) + (RD.tg ? dt / 2.6 : -dt / 0.9)); if (RD.tg ? RD.o < 1 : RD.o > 0) frame.busy = true;
       const o = RD.o, e1 = reduce ? RD.tg : eio(clamp((o - 0.05) / 0.4)), e2 = reduce ? RD.tg : eio(clamp((o - 0.6) / 0.4)), e = e2;
       const slit = vh * (mob ? 0.06 : 0.07), band = Math.min(vh * 0.62, vw / 2.39), hgt = slit + (band - slit) * e1 + (vh - band) * e2;
       const iT = Math.max(0, (vh - hgt) / 2), iX = vw * 0.12 * (1 - e1);
@@ -245,22 +254,20 @@
       rdIn.style.transform = `scale(${(1.32 - e1 * 0.17 - e2 * 0.15).toFixed(4)})`;
       const sp = hgt / 2 + (mob ? 30 : 46);
       rdA.style.transform = `translate3d(0,${(-sp * 0.62 * Math.min(1, e1 * 1.4 + 0.25)).toFixed(1)}px,0)`; rdB.style.transform = `translate3d(0,${(sp * 0.62 * Math.min(1, e1 * 1.4 + 0.25)).toFixed(1)}px,0)`;
-      rdBig.style.opacity = clamp(1 - (e2 - 0.15) / 0.45).toFixed(3); rdBig.style.letterSpacing = `${(e2 * 0.12).toFixed(3)}em`;
+      rdBig.style.opacity = clamp(1 - (e2 - 0.15) / 0.45).toFixed(3); if (!mob) rdBig.style.letterSpacing = `${(e2 * 0.12).toFixed(3)}em`;   /* letter-spacing re-lays out text: desktop only */
       const hu = clamp((o - 0.86) / 0.14), c = clamp((o - 0.9) / 0.1);
-      rdHud.style.opacity = hu.toFixed(3);
+      if (rdHud) rdHud.style.opacity = hu.toFixed(3);
       /* when the machines start rising over the footage: dim it a touch and clear the caption out of their way */
-      const m0 = ST && ST.mrows && ST.mrows[0], away = m0 ? clamp(1 - m0.getBoundingClientRect().top / (vh * 0.7)) : 0;
+      const m0 = ST && ST.mrows && ST.mrows[0], away = m0 ? clamp(1 - rect(m0).top / (vh * 0.7)) : 0;
       rdS.style.setProperty("--mxd", (away * 0.32).toFixed(3));
       rdCopy.style.opacity = (c * (1 - away)).toFixed(3); rdCopy.style.transform = `translate3d(0,${((1 - c) * 30).toFixed(1)}px,0)`;
       rdWin.style.opacity = (1 - clamp((p - 0.88) / 0.12) * 0.85).toFixed(3);
       if (RD.playing) {
-        RD.t += dt; const f = Math.floor(RD.t * 30), s = Math.floor(RD.t), z = (n) => String(n).padStart(2, "0");
-        rdTc.textContent = `${z(Math.floor(s / 3600))}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}:${z(f % 30)}`;
-        const el = t - RD.cutAt; if (rdBar) rdBar.style.transform = `scaleX(${clamp(el / RD.cutLen).toFixed(4)})`;
+        const el = t - RD.cutAt;
         if (el > RD.cutLen && RD.cut) RD.cut(t);
       }
     } }
-    const cr = ctS.getBoundingClientRect(); if (cr.top < vh * 1.3) plane.style.transform = `rotateX(${(64 - clamp((vh - cr.top) / vh) * 20).toFixed(2)}deg) translateZ(-120px)`;
+    const cr = rect(ctS); if (cr.top < vh * 1.3) plane.style.transform = `rotateX(${(64 - clamp((vh - cr.top) / vh) * 20).toFixed(2)}deg) translateZ(-120px)`;
     LYS.forEach((L) => {
       const q = prog(L.el, vh); L.sp += (q.p - L.sp) * k; if (L.type === "duo") document.body.classList.toggle("clean", q.p > 0 && q.p < 1); if (!q.vis) return;
       const n = L.items.length;
@@ -293,7 +300,7 @@
         /* each print rises in; when the next one arrives it slips back (smaller, sideways, fading) so they never pile up */
         L.items.slice(1).forEach((el, jj) => { const r = eio(clamp(pos - jj)), gone = eio(clamp(pos - jj - 1)); el.style.transform = `translate3d(${(-gone * 9).toFixed(2)}vw,${((1 - r) * vh * 1.1).toFixed(1)}px,0) translateY(-50%) rotate(${((1 - r) * 8 + (jj % 2 ? -2 : 2) - gone * 4).toFixed(2)}deg) scale(${(1 - gone * 0.14).toFixed(4)})`; el.style.opacity = (1 - gone * 0.9).toFixed(3); });
       } else if (L.type === "mosaic") {
-        const r = L.el.getBoundingClientRect(), off = r.top + r.height / 2 - vh / 2;
+        const r = rect(L.el), off = r.top + r.height / 2 - vh / 2;
         L.cols.forEach((col, kk) => { col.style.transform = mob || reduce ? "none" : `translate3d(0,${(off * [0, -0.16, 0.08][kk]).toFixed(1)}px,0)`; });
       } else {
         const D = 1100, zc = L.sp * (n - 1) * D; setCap(L, clamp(Math.round(L.sp * (n - 1)), 0, n - 1));
@@ -372,36 +379,40 @@
       if (e.isIntersecting && !vset) { vset = true; const sm = matchMedia("(max-width: 860px)").matches || (navigator.connection && navigator.connection.saveData); vid.src = sm ? vid.dataset.srcSm : vid.dataset.src; vid.preload = "auto"; }
     }), { rootMargin: "100% 0px" }).observe(vid);
     if (!reduce) new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }), { threshold: 0.1 }).observe(vid);
+    /* phones: drop the clip's buffers when it is far away; it reloads (tiny file) if you come back */
+    new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting && vset && mobQ.matches) { vset = false; vid.pause(); vid.removeAttribute("src"); vid.load(); } }), { rootMargin: "250% 0px" }).observe(vid);
   }
 
-  /* ride clip: loads only when near, smaller file on phones or data saver */
-  /* montage: every clip keeps rolling in the background, and the frame hard-cuts between them every 1.2–2.3s (no seeking, so cuts are instant) */
+  /* ride montage: clips load only when the section is near and are unloaded again once you have moved well past it.
+     Portrait phones get full-resolution centre crops (all the pixels that actually show on a tall screen); data saver gets the small cut.
+     Phones decode one clip at a time: the next one is seeked and waiting, and only starts at the cut (the 0.6s crossfade hides the start). */
   const rvs = $$(".rd-v");
   if (rvs.length) {
-    let set = false; const small = innerWidth < 900 || (navigator.connection && navigator.connection.saveData);
+    let set = false, offT = 0; const saver = !!(navigator.connection && navigator.connection.saveData), ph = () => mobQ.matches;
+    const pick = (v) => saver ? v.dataset.srcSm : ph() && innerHeight > innerWidth && v.dataset.srcP ? v.dataset.srcP : v.dataset.src;
     const ORDER = rvs.length >= 3 ? [0, 1, 2, 1] : rvs.map((_, i) => i); RD.oi = 0;
-    const CUTS = [2.4, 2.0, 2.8, 2.2, 1.9, 2.6, 2.3], rdCam = $("#rdCam"), rdName = $("#rdName"), rdFps = $("#rdFps"), rdFlash = $("#rdFlash");
-    const label = () => { const v = rvs[RD.act]; if (rdCam) rdCam.textContent = "CAM " + String(RD.act + 1).padStart(2, "0"); if (rdName) rdName.textContent = v.dataset.name || ""; if (rdFps) rdFps.textContent = v.dataset.fps || ""; };
-    /* strict cycle sunlit → dusk → green tunnel → dusk → … (never the same clip twice in a row, look-alike forest clips always split).
-       The next clip is cued ~2s ahead: hidden, seeked to a spot with enough footage left that it can't loop mid-shot, and already rolling.
-       If it isn't ready at cut time the current shot simply holds a little longer — the order is never skipped. */
+    const CUTS = [2.4, 2.0, 2.8, 2.2, 1.9, 2.6, 2.3];
     const nextIdx = () => ORDER[(RD.oi + 1) % ORDER.length], FADE = 0.6;
-    const cue = () => { const v = rvs[nextIdx()], len = CUTS[RD.ci % CUTS.length] + FADE + 0.4, d = v.duration || 0, room = Math.max(0, d - len); v._ok = false; const go = () => { v._ok = true; v.play().catch(() => {}); }; try { v.addEventListener("seeked", go, { once: true }); v.currentTime = room * Math.random(); } catch (x) { go(); } if (!d) v.addEventListener("loadedmetadata", () => cue(), { once: true }); };
+    const cue = () => { const v = rvs[nextIdx()]; if (!set) return; const len = CUTS[RD.ci % CUTS.length] + FADE + 0.4, d = v.duration || 0, room = Math.max(0, d - len); v._ok = false;
+      if (!d) { v.addEventListener("loadedmetadata", cue, { once: true }); return; }
+      const go = () => { v._ok = true; if (!ph() && RD.playing) v.play().catch(() => {}); }; try { v.addEventListener("seeked", go, { once: true }); v.currentTime = room * Math.random(); } catch (x) { go(); } };
     RD.cut = (now) => {
-      if (rvs.length < 2) return; const old = rvs[RD.act], v = rvs[nextIdx()];
+      if (rvs.length < 2 || !set) return; const old = rvs[RD.act], v = rvs[nextIdx()];
       if (!v._ok || v.readyState < 3) { RD.cutLen += 250; return; }
+      v.play().catch(() => {});
       RD.oi = (RD.oi + 1) % ORDER.length; RD.act = ORDER[RD.oi];
-      old.classList.remove("on"); old.classList.add("was"); v.classList.add("on"); label();
+      old.classList.remove("on"); old.classList.add("was"); v.classList.add("on");
       setTimeout(() => { old.classList.remove("was"); if (old !== rvs[RD.act]) old.pause(); cue(); }, FADE * 1000 + 80);
       RD.cutAt = now; RD.cutLen = CUTS[RD.ci++ % CUTS.length] * 1000;
     };
-    label();
+    const load = () => { if (set) return; set = true; rvs.forEach((v) => { v.src = pick(v); v.preload = "auto"; }); cue(); };
+    const unload = () => { if (!set) return; set = false; RD.playing = false; rvs.forEach((v) => { v.pause(); v._ok = false; v.removeAttribute("src"); v.load(); }); };
     new IntersectionObserver((es) => es.forEach((e) => {
-      RD.near = e.isIntersecting;
+      RD.near = e.isIntersecting; clearTimeout(offT);
       if (RD.near) {
-        if (!set) { set = true; rvs.forEach((v) => { v.src = small ? v.dataset.srcSm : v.dataset.src; v.preload = "auto"; }); cue(); }
-        if (!reduce) { rvs[RD.act].play().catch(() => {}); const nv = rvs[nextIdx()]; if (nv._ok) nv.play().catch(() => {}); RD.playing = true; RD.cutAt = performance.now(); }
-      } else { rvs.forEach((v) => v.pause()); RD.playing = false; }
+        load();
+        if (!reduce) { rvs[RD.act].play().catch(() => {}); RD.playing = true; RD.cutAt = performance.now(); }
+      } else { rvs.forEach((v) => v.pause()); RD.playing = false; if (ph()) offT = setTimeout(unload, 2500); }   /* phones: free the decoders and buffers once you have moved on */
     }), { rootMargin: "40% 0px" }).observe(rdS);
   }
 
@@ -452,17 +463,19 @@
 
   const root = document.documentElement;
 
-  /* ---------- phones: chapters turn like pages ----------
-     Inside a chapter one swipe = one photo, eased in over ~0.65s (the finger drags it a little so it feels attached).
-     A fast fling from outside is caught at the chapter's first (or last) photo instead of flying past several.
-     At a chapter's first/last photo, swiping outward scrolls normally, so you can always leave. Nothing moves by itself. */
-  if (mobQ.matches && !reduce) {
-    root.style.overflowAnchor = "none";
-    let fromG = null, idleT = 0, G = [], anim = 0, pg = null, sy = 0, sx = 0, s0 = 0, idx = 0, decided = false, down = false, lastY = scrollY, vT = 0, vY = 0, vel = 0;
+  /* ---------- phones: native snap points, one photo per swipe ----------
+     Scrolling stays 100% native (the browser's own touch scrolling runs off the main thread, so it never stutters).
+     Invisible markers sit at every photo position inside each chapter; the browser itself settles onto the nearest one
+     and never flies past one in a single fling (scroll-snap-stop). Between chapters a tall marker covers the free stretch,
+     so those parts scroll freely. No script ever moves the page. */
+  if (mobQ.matches && !reduce && window.CSS && CSS.supports("scroll-snap-type", "y mandatory")) {
+    const box = document.createElement("div"); box.id = "snaps"; box.setAttribute("aria-hidden", "true"); document.body.appendChild(box);
+    let sig = "";
     const build = () => {
+      if (!mobQ.matches) { root.classList.remove("snap"); box.innerHTML = ""; sig = ""; return; }
       const vh = SVH, g = [], abs = (el) => el.getBoundingClientRect().top + scrollY;
       const H = $("#hero"); if (H) g.push([0, Math.round((H.offsetHeight - vh) * 0.97)]);
-      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, 0.5, 1].map((f) => Math.round(zt + zr * f))); }   /* second look: open, then hand over to the first chapter */
+      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, 0.5, 1].map((f) => Math.round(zt + zr * f))); }
       LYS.forEach((L) => {
         if (L.type === "mosaic") return;
         const n = L.type === "wall" ? $$(".print", L.el).length || L.items.length : L.items.length, top = abs(L.el), run = L.el.offsetHeight - vh;
@@ -470,71 +483,20 @@
       });
       const mx = $(".mx"), rows = mx ? $$(".mx-row", mx) : [];
       if (rows.length > 1) { const top = abs(mx), h = rows[0].offsetHeight; g.push(rows.map((_, i) => Math.round(top + i * h))); }
-      G = g.sort((a, b) => a[0] - b[0]);
+      g.sort((x, y) => x[0] - y[0]);
+      const end = document.documentElement.scrollHeight - vh, out = []; let last = -1e9;
+      g.forEach((T) => {
+        T = T.filter((y) => y > last + 2 && y <= end); if (!T.length) return;
+        if (last > -1e9 && T[0] - last > 2) out.push(`<i style="top:${last}px;height:calc(${T[0] - last}px + 100vh)"></i>`);   /* free stretch */
+        T.forEach((y) => out.push(`<i class="st" style="top:${y}px"></i>`)); last = T[T.length - 1];
+      });
+      if (last > -1e9 && end - last > 2) out.push(`<i style="top:${last}px;height:${end - last + vh}px"></i>`);   /* ends exactly at the page bottom (never grows it) */
+      const html = out.join(""); if (html !== sig) { sig = html; box.innerHTML = html; }
+      root.classList.add("snap");
     };
-    const near = (T, y) => { let b = 0; T.forEach((t, i) => { if (Math.abs(t - y) < Math.abs(T[b] - y)) b = i; }); return b; };
-    const stop = () => { cancelAnimationFrame(anim); anim = 0; };
-    const glide = (to, dur) => {
-      stop(); const from = scrollY, d = to - from, t0 = performance.now(); if (Math.abs(d) < 1) return;
-      dur = dur || Math.max(560, Math.min(1100, 480 + Math.abs(d) / SVH * 130));   /* longer moves (the zoom) take a little longer */
-      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); scrollTo(0, from + d * e); if (k < 1) anim = requestAnimationFrame(step); else anim = 0; };
-      anim = requestAnimationFrame(step);
-    };
-    const groupAt = (y) => G.find((T) => y >= T[0] - 2 && y <= T[T.length - 1] + 2) || null;
-    addEventListener("load", build); setTimeout(build, 600); addEventListener("resize", () => setTimeout(build, 200));
-    addEventListener("touchstart", (e) => {
-      if (!lb.hidden || root.classList.contains("lock") || e.touches.length > 1) { pg = null; return; }
-      stop(); build(); down = true;
-      const y = scrollY; pg = groupAt(y); fromG = pg; s0 = y; decided = false;
-      if (pg) { idx = near(pg, y); sy = e.touches[0].clientY; sx = e.touches[0].clientX; s0 = y; vT = performance.now(); vY = sy; vel = 0; }
-    }, { passive: true });
-    addEventListener("touchmove", (e) => {
-      if (!pg) return;
-      const cy = e.touches[0].clientY, dy = sy - cy, dx = sx - e.touches[0].clientX;
-      if (!decided) {
-        if (Math.abs(dy) < 3 && Math.abs(dx) < 3) { if (e.cancelable) e.preventDefault(); return; }
-        if (Math.abs(dx) > Math.abs(dy) * 1.4) { pg = null; return; }   /* sideways: leave it to the page */
-        const atStartUp = idx === 0 && dy < 0 && Math.abs(s0 - pg[0]) < 4, atEndDown = idx === pg.length - 1 && dy > 0 && Math.abs(s0 - pg[pg.length - 1]) < 4;
-        if (atStartUp || atEndDown) { pg = null; return; }   /* leaving the chapter: normal scrolling */
-        decided = true;
-      }
-      if (e.cancelable) e.preventDefault();
-      const lo = pg[Math.max(0, idx - 1)], hi = pg[Math.min(pg.length - 1, idx + 1)];
-      scrollTo(0, Math.max(lo, Math.min(hi, s0 + dy * 0.45)));
-      const now = performance.now(); if (now - vT > 0) { vel = (vY - cy) / (now - vT); vT = now; vY = cy; }
-    }, { passive: false });
-    const end = () => {
-      down = false;
-      if (pg && decided) {
-        const dy = scrollY - s0, flick = Math.abs(vel) > 0.35 ? Math.sign(vel) : 0, dir = flick || (Math.abs(dy) > 28 ? Math.sign(dy) : 0);
-        const to = Math.max(0, Math.min(pg.length - 1, idx + dir)); glide(pg[to]);
-      } else if (!anim) {
-        /* a free drag that already crossed into a chapter: stop right there (before any fling) and ease onto its first/last photo */
-        const y = scrollY, T = groupAt(y);
-        if (T && T !== fromG) { fromG = T; glide(y >= s0 ? T[0] : T[T.length - 1]); }
-        else { clearTimeout(idleT); idleT = setTimeout(onIdle, 160); }
-      }
-      pg = null; decided = false;
-    };
-    addEventListener("touchend", end, { passive: true }); addEventListener("touchcancel", end, { passive: true });
-    /* catch momentum: a fling that crosses into a chapter stops on its first photo (or last, going up) */
-    /* once a free scroll comes to rest inside a chapter, ease onto a photo: the first one if you arrived from above
-       (the last if from below), otherwise the nearest */
-    const onIdle = () => {
-      if (down || anim || !lb.hidden || performance.now() < (RD.noSnap || 0)) return;
-      const y = scrollY, T = groupAt(y); if (!T) { fromG = null; return; }
-      const to = T !== fromG ? (y >= s0 ? T[0] : T[T.length - 1]) : T[near(T, y)];
-      fromG = T; if (Math.abs(to - y) > 2) glide(to);
-    };
-    addEventListener("scroll", () => {
-      const y = scrollY, py = lastY; lastY = y;
-      if (!down && !anim) { clearTimeout(idleT); idleT = setTimeout(onIdle, 130); }
-      if (down || anim || performance.now() < (RD.noSnap || 0) || Math.abs(y - py) > SVH * 0.6) return;
-      for (const T of G) {
-        if (py < T[0] - 2 && y > T[0] + 2) { scrollTo(0, T[0]); lastY = T[0]; return; }
-        const L = T[T.length - 1]; if (py > L + 2 && y < L - 2) { scrollTo(0, L); lastY = L; return; }
-      }
-    }, { passive: true });
+    let bT; const later = () => { clearTimeout(bT); bT = setTimeout(build, 250); };
+    const _m2 = measure; measure = function () { _m2(); later(); };
+    addEventListener("load", later); later();
   }
 
   /* ---------- intro ---------- */

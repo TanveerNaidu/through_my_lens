@@ -713,5 +713,11 @@ html.has-cur,html.has-cur *{cursor:none!important}
    and chapters that are off screen are not rendered at all until you get near them */
 @media (max-width:860px){
 *,*::before,*::after{will-change:auto!important}
-.ly,.zoom{content-visibility:auto}
+}
+/* phones: snap points (built by the script) so each swipe settles on the next photo, using the browser's own smooth scrolling */
+@media (max-width:860px){
+html.snap{scroll-snap-type:y mandatory}
+#snaps{position:absolute;left:0;top:0;width:1px;height:0;pointer-events:none;opacity:0;overflow:visible;z-index:-1}
+#snaps i{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start}
+#snaps i.st{scroll-snap-stop:always}
 }
