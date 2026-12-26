@@ -4,7 +4,9 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";   /* always open on the hero, not where the last visit ended */
   /* phones: one screen height for the whole visit. Chrome on iPhone really resizes the page when its address bar slides away, svh and lvh included, and every section here is so many screens tall:
      the page grew by thousands of pixels under the finger and jumped several photos at once. So the CSS asks for var(--s), var(--l) and var(--v) (light.css, trial4.css) and they are set here in pixels, once; only turning the phone changes them. */
-  const LOCK = { on: matchMedia("(max-width: 860px)").matches, s: 0, l: 0 };
+  /* who gets the hand-held layout: phones, foldables, and tablets held upright. A tablet or phone on its side gets the wide one, tuned for touch */
+  const HAND = "(max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse)", TOUCH = matchMedia("(pointer: coarse)").matches;
+  const LOCK = { on: matchMedia(HAND).matches || TOUCH, s: 0, l: 0 };
   LOCK.set = () => {
     const st = document.documentElement.style; ["--s", "--l", "--v"].forEach((k) => st.removeProperty(k));
     const read = (u) => { const d = document.createElement("div"); d.style.cssText = "position:absolute;left:0;top:0;width:1px;height:100" + u + ";visibility:hidden"; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
@@ -15,7 +17,7 @@
   if (LOCK.on) LOCK.set();
   /* safety net: if a phone ever closes the page for lack of memory and loads it again, come back to the same spot without the intro, in a lighter version (no films, still closing wall). A normal reload or visit is left alone. */
   let LITE = false, resume = null;
-  if (matchMedia("(max-width: 860px)").matches) try {
+  if (LOCK.on) try {
     const S = sessionStorage, at = JSON.parse(S.getItem("tmlAt") || "null"), left = S.getItem("tmlLeft"); S.removeItem("tmlLeft");
     if (at && !left && Date.now() - at.t < 60000 && at.y > innerHeight) { resume = at; S.setItem("tmlLite", "1"); }
     LITE = S.getItem("tmlLite") === "1"; if (LITE) document.documentElement.classList.add("lite");
@@ -53,11 +55,12 @@
   /* ---------- render ---------- */
   /* Johannesburg, Cape Town and Hyderabad share one pinned scene when they follow each other */
   /* phones: every chapter's photos simply sit in the page and move with the finger, one to one. Nothing is pinned, swapped or snapped, so there is nothing to jump; the way they settle in is pure CSS (light.css, .fl-) */
-  const FLOW = matchMedia("(max-width: 860px)").matches;
+  const FLOW = matchMedia(HAND).matches;
   const flow = (c) => { const n = c.photos.length, P = c.photos, full = LAYOUT[c.id] === "duo";
     return `${full ? `<div class="fl-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>` : ""}<div class="fl">${P.map((p, i) => `<figure class="fl-i${full && !i ? " fl-first" : ""}">${full && !i ? "" : btn(p)}<figcaption class="fl-cap"><p class="cap-k">${esc(c.name)} — ${i + 1} / ${n}</p><h3 class="cap-t">${esc(p.t)}</h3>${p.story ? `<p class="cap-s">${esc(p.story)}</p>` : ""}${p.exif ? `<p class="cap-x">${esc(p.exif)}</p>` : ""}</figcaption></figure>`).join("")}</div>`; };
   /* wide scenery: an upright phone only ever sees the middle, so it gets just the middle (-m files) and unpacks a third as much */
-  const pic = (k) => `<picture><source media="(max-width:860px) and (orientation:portrait)" srcset="${k}-m.webp" />`;
+  const CROP = FLOW && innerWidth / LOCK.l < 0.6; if (CROP) document.documentElement.classList.add("crop");   /* squarer screens (open foldables, tablets) see more of the sides and keep the full width */
+  const pic = (k) => CROP ? `<picture><source srcset="${k}-m.webp" />` : "<picture>";
   const JOIN = !!(zoom && CH[2] && CH[0].photos[0].src === "sa-tower.jpg" && CH[1].id === "capetown" && CH[2].id === "india");
   const JK = JOIN && !!CH[3] && CH[3].id === "kashmir" && CH[3].photos[0].src === "kas-peaks.jpg";   /* ...and Kashmir joins on: the camera climbs out of Hyderabad through the cloud */
   const kaScene = (c) => { const im = (k, x) => `${k === "kas-cloud" ? "" : pic(k)}<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />${k === "kas-cloud" ? "" : "</picture>"}`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><div class="sn sn1"><i></i></div><div class="sn sn2"><i></i></div><div class="sn sn3"><i></i></div></div>`; };
@@ -124,18 +127,18 @@
     `<a class="ab-card b-ig" data-rv="" href="https://instagram.com/tanveer_ttn"><span class="mono">Follow along</span><b>@tanveer_ttn</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></a>`
   ].join(""));
   const names = CH.map((c) => `<span>${esc(c.name)}</span>`).join(""); $("#tm").innerHTML = names + names + names + names;
-  const PHONE = matchMedia("(max-width: 860px)").matches;   /* phones: fewer moving image rows = far less memory, no tab reloads */
-  const mqRow = (list) => { let h = list.slice(); if (PHONE) { /* only as many prints as it takes to cross the slanted wall once, then the loop repeats them */ const sum = () => h.reduce((a, p) => a + (AR[bs(p.src)] || 1.5), 0), need = 2.35 * innerWidth / (0.325 * Math.min(innerHeight, 1000) - 10); while (h.length > 3 && sum() - (AR[bs(h[h.length - 1].src)] || 1.5) > need) h.pop(); while (h.length && sum() < need) h = h.concat(list.slice(0, 2)); return [...h, ...h].map((p) => deco(p)).join(""); } while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
+  const PHONE = matchMedia(HAND).matches;   /* phones: fewer moving image rows = far less memory, no tab reloads */
+  const mqRow = (list) => { let h = list.slice(); if (PHONE) { /* only as many prints as it takes to cross the slanted wall once, then the loop repeats them */ const sum = () => h.reduce((a, p) => a + (AR[bs(p.src)] || 1.5), 0), need = 2.35 * innerWidth / (0.325 * Math.min(innerHeight, 1000) - 10); while (h.length > 3 && sum() - (AR[bs(h[h.length - 1].src)] || 1.5) > need) h.pop(); while (h.length && sum() < need) h = h.concat(list.slice(0, 2)); return [...h, ...h].map((p) => deco(p)).join(""); } if (TOUCH) { const sum = () => h.reduce((a, p) => a + (AR[bs(p.src)] || 1.5), 0), need = 1.4 * innerWidth / (0.315 * innerHeight - 10); while (h.length > 4 && sum() - (AR[bs(h[h.length - 1].src)] || 1.5) > need) h.pop(); while (h.length && sum() < need) h = h.concat(list.slice(0, 2)); return [...h, ...h].map((p) => deco(p)).join(""); } while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
   /* closing wall: rows of moving prints, each a different share of the photos, alternating direction and speed (three rows on phones, four on computers) */
   const MQ = PHONE ? 3 : 4, mqs = Array.from({ length: MQ }, (_, k) => ALL.filter((_, i) => i % MQ === k));
   [0, 1, 2, 3].forEach((k) => { const el = $("#mq" + (k + 1)), list = mqs[k]; if (!el) return; if (!list) { el.parentElement.style.display = "none"; return; } if (PHONE) list.splice(11); put(el, mqRow(list)); el.style.setProperty("--dur", Math.max(10, list.length) * [8, 9.5, 8.8, 10][k] + "s"); });
 
   /* hero field: one print per chapter in turn, scattered in depth */
-  const mobQ = matchMedia("(max-width: 860px)");
+  const mobQ = matchMedia(HAND);
   /* phones: one fixed screen height. Chrome's address bar slides in and out while you scroll and changes innerHeight;
      using that would nudge every scene and re-measure the page mid-scroll (the jitter and jumps). so SVH is the locked height from the top of this file. */
   let SVH = LOCK.s || innerHeight;
-  const VH = () => (mobQ.matches ? SVH : innerHeight);
+  const VH = () => (LOCK.on ? SVH : innerHeight);
   const fieldEl = $("#field"), FN = Math.min(ALL.length, mobQ.matches ? 9 : 16), picks = [];
   /* hand-picked mix for the opening field (phones show the first 9); anything missing is topped up chapter by chapter */
   const HERO = ["kas-summit.jpg", "mc-heli-1200.jpg", "nat-sunset-1400.jpg", "ind-gate-1200.jpg", "ct-lions.jpg", "mc-tracker-1200.jpg", "sa-jacaranda.jpg", "kas-road-1200.jpg", "mo-ship-1400.jpg", "ct-wave.jpg", "str-911.jpg", "nat-waterfall.jpg", "work-seagull.jpg", "mc-gwagon-1200.jpg", "ct-aerial.jpg", "kas-peaks.jpg"];
@@ -177,7 +180,7 @@
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
   const _m = measure; measure = function () { _m(); measureStreet(); ntH = 0; hyF = false; joF = 0; FIN.m = null; if (typeof frame === "function") frame.dirty = true; };
   let lastW = innerWidth;
-  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; frame.zh = 0; if (LOCK.on || mobQ.matches) LOCK.set(); SVH = LOCK.s || innerHeight; remeasure(); }); addEventListener("load", measure);
+  measure(); addEventListener("resize", () => { if (LOCK.on && innerWidth === lastW) return; lastW = innerWidth; frame.zh = 0; if (LOCK.on || mobQ.matches) LOCK.set(); SVH = LOCK.s || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
   if (window.ResizeObserver) new ResizeObserver(remeasure).observe(document.documentElement);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -222,7 +225,7 @@
   const prog = (el, vh) => { const r = rect(el); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
   /* phones: the page's own glide. The finger still holds the page one to one; what changes is the throw. A flick travels most of a screen and settles gently instead of flying past four photos,
      and because scroll and scenes now move in the same frame, they can never be a frame apart. Falls back to the phone's own scrolling if it can't keep up. */
-  const GL = FLOW && !reduce && "ontouchstart" in window ? (() => {
+  const GL = (FLOW || TOUCH) && !reduce && "ontouchstart" in window ? (() => {
     let d = null, g = null, off = false, run = 0, lastEnd = 0, slow = 0, n = 0, pt = 0; const lbx = $("#lb"), free = (e) => off || e.touches.length > 1 || lbx.classList.contains("on") || root0.classList.contains("lock"), root0 = document.documentElement, max = () => root0.scrollHeight - innerHeight;
     addEventListener("touchstart", (e) => { const was = !!g; g = null; d = null; if (free(e)) return; const t = e.touches[0]; d = { x: t.clientX, y: t.clientY, c: t.clientY, s: scrollY, m: false, was, h: [[e.timeStamp, t.clientY]] }; }, { passive: true });
     addEventListener("touchmove", (e) => {
@@ -235,7 +238,7 @@
       const now = e.timeStamp, h = q.h.filter((p) => now - p[0] < 150); if (h.length < 2 || now - h[h.length - 1][0] > 100) return;
       const v = (h[0][1] - h[h.length - 1][1]) / Math.max(8, h[h.length - 1][0] - h[0][0]); if (Math.abs(v) < 0.08) return;
       const dir = Math.sign(v); run = now - lastEnd < 1300 && dir === GL_dir ? Math.min(run + 1, 2) : 0; GL_dir = dir; lastEnd = now;   /* flick after flick in one direction reaches a little further each time */
-      const cap = SVH * [0.72, 0.95, 1.2][run], D = cap * Math.tanh(Math.abs(v) * 380 / cap) * dir, y0 = scrollY; g = { y0, D: clamp(y0 + D, 0, max()) - y0, t0: 0, T: clamp(3 * Math.abs(D) / Math.abs(v), 800, 1250) };
+      const cap = Math.max(SVH, 560) * [0.72, 0.95, 1.2][run], D = cap * Math.tanh(Math.abs(v) * 380 / cap) * dir, y0 = scrollY; g = { y0, D: clamp(y0 + D, 0, max()) - y0, t0: 0, T: clamp(3 * Math.abs(D) / Math.abs(v), 800, 1250) };
     };
     let GL_dir = 0; addEventListener("touchend", end, { passive: false }); addEventListener("touchcancel", () => { d = null; }); addEventListener("wheel", () => { g = null; }, { passive: true }); addEventListener("click", () => { g = null; });
     return { step(t) {
@@ -538,7 +541,7 @@
   /* the pinned city scenes and the video covers are not on the first screen, so they wait: they load once the page has settled, or the moment you scroll or pick a chapter */
   let woke = false; const KEEP = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   /* phones: a picture is only held while it is within a couple of screens. Its box never changes size, so nothing moves when it is let go or fetched back (from the browser's own cache) */
-  const so = (im) => im.parentElement && im.parentElement.tagName === "PICTURE" ? im.previousElementSibling : null, hold = (im) => { if (!im._out) return; im._out = false; const o = so(im); if (o && im._so) o.srcset = im._so; if (im._ss) im.srcset = im._ss; im.src = im._src; }, drop = (im) => { if (im._out || !im.complete || !im.naturalWidth) return; im._out = true; im._src = im.getAttribute("src"); im._ss = im.getAttribute("srcset"); const o = so(im); if (o) { im._so = o.getAttribute("srcset"); o.srcset = KEEP; } im.removeAttribute("srcset"); im.src = KEEP; };
+  const so = (im) => im.previousElementSibling && im.previousElementSibling.tagName === "SOURCE" ? im.previousElementSibling : null, hold = (im) => { if (!im._out) return; im._out = false; const o = so(im); if (o && im._so) o.srcset = im._so; if (im._ss) im.srcset = im._ss; im.src = im._src; }, drop = (im) => { if (im._out || !im.complete || !im.naturalWidth) return; im._out = true; im._src = im.getAttribute("src"); im._ss = im.getAttribute("srcset"); const o = so(im); if (o) { im._so = o.getAttribute("srcset"); o.srcset = KEEP; } im.removeAttribute("srcset"); im.src = KEEP; };
   const SCN = FLOW ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + " img")), near: near.filter(Boolean), on: new Set() })) : [];
   const scene = (S, v) => S.ims.forEach((im) => { if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
   if (FLOW) {
@@ -600,7 +603,7 @@
   if (vid) {
     let vset = false;
     new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting && !vset && !LITE) { vset = true; const sm = matchMedia("(max-width: 860px)").matches || (navigator.connection && navigator.connection.saveData); vid.src = sm ? vid.dataset.srcSm : vid.dataset.src; vid.preload = "auto"; }
+      if (e.isIntersecting && !vset && !LITE) { vset = true; const sm = matchMedia(HAND).matches || (navigator.connection && navigator.connection.saveData); vid.src = sm ? vid.dataset.srcSm : vid.dataset.src; vid.preload = "auto"; }
     }), { rootMargin: "100% 0px" }).observe(vid);
     if (!reduce) new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }), { threshold: 0.1 }).observe(vid);
     /* phones: drop the clip's buffers when it is far away; it reloads (tiny file) if you come back */
@@ -670,8 +673,15 @@
   });
   /* arriving with a #section in the address (e.g. "← Index" from the Full Gallery): land on it once the layout is measured */
   const landing = byHash(location.hash);
+  /* turned on its side, unfolded, or resized in split view: the page is laid out afresh for the new shape and comes back to the same place, without the intro */
+  let turned = null; try { const T = JSON.parse(sessionStorage.getItem("tmlTurn") || "null"); sessionStorage.removeItem("tmlTurn"); if (T && Date.now() - T.t < 15000) turned = T; } catch (e) {}
+  const PARTS = ["hero", "zoom", "johannesburg", "capetown", "india", "kashmir", "nature", "ride", "spectrum", "contact"].map((id) => document.getElementById(id)).filter(Boolean);
+  const back2 = () => { const e = turned && document.getElementById(turned.id); if (e) { const r = e.getBoundingClientRect(); scrollTo({ top: Math.round(r.top + scrollY + turned.f * r.height), behavior: "instant" }); } };
+  if (TOUCH) { const w0 = innerWidth; let tT; addEventListener("resize", () => { clearTimeout(tT); if (Math.abs(innerWidth - w0) < 60) return; const y = keepAt; tT = setTimeout(() => { if (Math.abs(innerWidth - w0) < 60) return; try { sessionStorage.setItem("tmlTurn", JSON.stringify({ ...y, t: Date.now() })); } catch (e) {} location.reload(); }, 320); });
+    var keepAt = { id: "hero", f: 0 }; setInterval(() => { if (Math.abs(innerWidth - w0) > 2) return; let c = PARTS[0], r = c.getBoundingClientRect(); PARTS.forEach((e) => { const q = e.getBoundingClientRect(); if (q.top <= 4) { c = e; r = q; } }); keepAt = { id: c.id, f: clamp(-r.top / r.height) }; }, 700); }
   if (resume && (resume.w !== innerWidth || Math.abs(resume.s - LOCK.s) > 2)) resume = null;
   if (!landing) scrollTo({ top: resume ? resume.y : 0, behavior: "instant" });
+  if (turned && !landing) { back2(); addEventListener("load", () => setTimeout(back2, 80), { once: true }); }
   if (resume) addEventListener("load", () => { if (Math.abs(scrollY - resume.y) > 40 && scrollY < 10) scrollTo({ top: resume.y, behavior: "instant" }); }, { once: true });
   if (landing) addEventListener("load", () => setTimeout(() => goTo(landing), 60), { once: true });
 
@@ -706,7 +716,7 @@
   /* ---------- intro ---------- */
   /* the loader plays on every fresh visit; coming back from the Full Gallery goes straight in */
   let back = false; try { const nav = performance.getEntriesByType("navigation")[0]; back = !!document.referrer && new URL(document.referrer).origin === location.origin && nav && nav.type !== "reload"; } catch (e) {}
-  if (resume) back = true;
+  if (resume || turned) back = true;
   if (reduce || back) { if (back) { const it = $("#intro"); if (it) it.style.display = "none"; } document.body.classList.add("ready"); }
   else {
     if (scrollY < 10 && !landing) root.classList.add("lock");

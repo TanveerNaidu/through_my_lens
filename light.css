@@ -41,7 +41,7 @@
 /* the wisp drifts behind the prints: nothing ever covers a photo */
 .nt-fog{position:absolute;z-index:0;left:-18vw;bottom:calc(-7*var(--s,1svh));width:104vw;aspect-ratio:720/313;background:url(nature-fog.webp) center/100% 100% no-repeat;pointer-events:none;opacity:.62;animation:ntFog 19s ease-in-out infinite alternate}
 @keyframes ntFog{from{transform:translate3d(-5vw,0,0)}to{transform:translate3d(9vw,calc(-2*var(--s,1svh)),0) scale(1.06)}}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .nt-word{padding-bottom:calc(var(--W)*.066 + min(11.5vw,calc(19*var(--s,1svh))))}.nt-word span{font-size:min(23.6vw,calc(39*var(--s,1svh)))}
 .nt-meta{top:80px}
 .nt-shade{background:linear-gradient(to top,var(--bg) 0,color-mix(in srgb,var(--f) 86%,transparent) 26%,color-mix(in srgb,var(--f) 30%,transparent) 50%,transparent 66%)}
@@ -92,7 +92,7 @@
 .fin .foot span{color:rgba(255,252,244,.72)}
 .fin:not(.lock-on) .fin-copy,.fin:not(.lock-on) .foot{pointer-events:none}
 @media (hover:hover){.lock-on .fin-af:hover i:nth-of-type(1){transform:translate(9px,9px)}.lock-on .fin-af:hover i:nth-of-type(2){transform:translate(-9px,9px)}.lock-on .fin-af:hover i:nth-of-type(3){transform:translate(9px,-9px)}.lock-on .fin-af:hover i:nth-of-type(4){transform:translate(-9px,-9px)}}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .contact.fin{height:calc(205*var(--s,1svh))}
 .fin-plane{left:-60vw;right:-60vw;margin-top:calc(-52*var(--s,1svh))}
 .fin-plane .mq-track{--ph:calc(calc(32.5*var(--s,1svh)) - 10px)}
@@ -132,7 +132,7 @@
 .hy-meta{position:sticky;top:98px;font-family:var(--fm);font-size:13px;font-weight:500;color:var(--accent)}
 .ch-hy .ly{z-index:1}
 #india .ly-depth .pin{background:none}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .hy-clip{bottom:calc(26*var(--s,1svh))}
 .hy-word{top:calc(24*var(--s,1svh));font-size:22.6vw}
 .hy-land{width:172vw;bottom:calc(24*var(--s,1svh))}
@@ -189,7 +189,7 @@
 .hy.jo .cp-word b{transform:rotate(var(--t));transition:transform .75s ease-in calc((8 - var(--o))*34ms)}
 .hy.jo[data-c=up] .cp-word span{transform:none;opacity:1;transition:transform 1.35s cubic-bezier(.17,.9,.26,1) calc(var(--o)*68ms),opacity .05s linear calc(var(--o)*68ms)}
 .hy.jo[data-c=up] .cp-word b{transform:none;transition:transform 1.25s cubic-bezier(.17,.9,.26,1) calc(var(--o)*68ms)}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .jo-word{top:calc(25*var(--s,1svh));font-size:16.4vw}
 .jo-city,.jo-sky{transition:translate .5s var(--e-out)}
 [data-s=fall] .jo-city{translate:0 var(--lift,0px);transition-duration:.85s}
@@ -230,7 +230,7 @@
 #kaM{color:var(--ink)}
 .ch-ka .ly{opacity:0;pointer-events:none}
 .ch-ka[data-live="1"] .ly{opacity:1;pointer-events:auto}
-@media (max-width:860px){.hy-word.ka-word{top:calc(21*var(--s,1svh));font-size:24vw}.ka-head.ch-head{height:calc(259*var(--s,1svh));padding-top:86px}.ka-c{left:-90%;width:280%}.ka-c2{left:-60%}}
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){.hy-word.ka-word{top:calc(21*var(--s,1svh));font-size:24vw}.ka-head.ch-head{height:calc(259*var(--s,1svh));padding-top:86px}.ka-c{left:-90%;width:280%}.ka-c2{left:-60%}}
 @media (prefers-reduced-motion:reduce){.hy.ka .ka-word span{transition:none!important}}
 
 /* the cold comes in over Hyderabad */
@@ -244,7 +244,7 @@
 .hy.ka[data-on="0"] .sn i{animation-play-state:paused}
 @keyframes snFall{to{transform:translate3d(0,var(--t),0)}}
 @keyframes snSway{from{translate:-16px 0}to{translate:20px 0}}
-@media (max-width:860px){.hy-frost{height:52%;background:linear-gradient(to top,#0b1322 38%,rgba(13,22,38,.7) 66%,transparent)}.hy-cold{background:linear-gradient(to bottom,#0c1220 0,#1c2a40 20%,#435674 42%,#7d92b0 56%,#2a3447 68%,var(--bg) 78%)}}
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){.hy-frost{height:52%;background:linear-gradient(to top,#0b1322 38%,rgba(13,22,38,.7) 66%,transparent)}.hy-cold{background:linear-gradient(to bottom,#0c1220 0,#1c2a40 20%,#435674 42%,#7d92b0 56%,#2a3447 68%,var(--bg) 78%)}}
 @media (max-width:950px) and (orientation:landscape){.hy-frost{height:40%;background:linear-gradient(to top,#0b1322 14%,rgba(13,22,38,.7) 44%,transparent)}.hy-cold{background:linear-gradient(to bottom,#0c1220 0,#1a2538 26%,#3b4d69 56%,#7288a6 84%)}}
 @media (prefers-reduced-motion:reduce){.sn{display:none}}
 /* the lens on the paper: focus corners round the window, the focal length under it */
@@ -300,7 +300,7 @@
 .lt-cap b{font-family:var(--fd);font-weight:var(--fdw);letter-spacing:var(--fdls);text-transform:uppercase;font-size:clamp(20px,1.9vw,30px);line-height:1;color:var(--ink)}
 .lt-x{display:inline-flex;align-items:center;gap:8px}
 .lt-x::before{content:"";width:12px;height:12px;background:var(--now)}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .lt{height:calc(340*var(--s,1svh))}
 .lt-i{width:72px;height:72px;padding:3px}
 .lt-foot{flex-direction:column-reverse;align-items:flex-start;bottom:16px;gap:8px}
@@ -353,7 +353,7 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .fl-cap{transition:opacity .8s .12s}
 .flj .fl-i:not(.in) .print{transform:translate3d(0,44px,0) rotate(calc(var(--r)*3)) scale(.95)}
 .flj .fl-i:not(.in) .fl-cap{opacity:0}
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 /* machines: the same, over the ride films */
 .mx-row{position:relative;height:auto;min-height:0;overflow:clip;padding:0 0 calc(22*var(--s,1svh));display:grid;justify-items:center;align-content:start}
 .mx-ph{height:auto;width:min(88vw,calc((calc(100*var(--s,1svh)) - 230px)*.667))}
@@ -367,19 +367,19 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .gpu :is(.hero-bg,.hero-word,.fp,.zm-win>img,.zm-next>img,.nt-w,.nt-word span,.nt-shade,.rd-in,.rd-big span,.lt-i,.lt-ring,.lt-glow,.lt-mid),
 [data-on="1"] :is(.jo-w,.jo-w img,.jo-dusk,.jo-cloud,.cp-m,.cp-m>img,.cp-glow,.hy-sky,.hy-shade,.hy-land,.hy-cold,.hy-frost,.hy-white,.ka-in,.ka-day,.ka-veil,.ka-c,.sn){will-change:transform,opacity!important}
 }
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .jo-w{--w:max(100vw,calc(149.96*var(--l,1lvh)));top:calc((calc(100*var(--l,1lvh)) - var(--w)*.666875)/2)}
 .fl{pointer-events:none}.fl .print{pointer-events:auto}
 .mx-ph,.mx-meta{width:min(88vw,max(calc(100*var(--s,1svh)) - 230px,calc(74*var(--s,1svh)))*.667)}
 }
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 /* free scrolling: each name keeps the screen for most of a screen's worth of scroll */
 .jo-head.ch-head{height:calc(263*var(--s,1svh))}.cp-head.ch-head{height:calc(204*var(--s,1svh))}.ch-hj .hy-head.ch-head{height:calc(216*var(--s,1svh))}.ka-head.ch-head{height:calc(292*var(--s,1svh))}.nt-head.ch-head{height:calc(188*var(--s,1svh))}
 .cp-m::after{top:80%;background:linear-gradient(to bottom,rgba(10,21,24,0),#0a1518 13vw)}
 }
 
 /* ---------- phones: memory. An iPhone keeps a full-size bitmap for every moving layer and closes the page when they add up ---------- */
-@media (max-width:860px){
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 /* well off screen: draw nothing, hold nothing. The space each part takes up never changes, so the page cannot shift */
 .far :is(.hero-pin,.hero-pin *,.zm-pin,.zm-pin *,.nt,.nt *,.rd-pin,.rd-pin *,.eq-media,.eq-media *,.lt-pin,.lt-pin *,.fin-wall *),.fl-i.far .print,.fl-i.far .print *{visibility:hidden!important}
 /* soft gradients need no detail: drawn at a quarter of the size and stretched, they take a sixteenth of the memory */
@@ -394,13 +394,18 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .fin-plane .mq .print{margin-right:calc(1*var(--s,1svh))}
 [data-split] .li{filter:none;will-change:auto!important}
 }
-@media (max-width:860px) and (orientation:portrait){.hero-bg img{filter:none}.hero-bg::before{display:none}}   /* hero-m.webp already has the grey and the tint in it */
-@media (max-width:860px){
+@media (max-width:860px) and (orientation:portrait),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){.hero-bg img{filter:none}.hero-bg::before{display:none}}   /* hero-m.webp already has the grey and the tint in it */
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 /* live filters and blends each need extra full-screen buffers: phones do without */
 .ready .fp .print img,.neg .ch-strip.dev .sp-t img{animation:none}.neg .ch-strip:not(.dev) .sp-t img{filter:none}
 .eq video{filter:none}
 .rd-big,.zm-t,.rd-sweep,.rd-flash{mix-blend-mode:normal}
 }
-@media (max-width:860px) and (orientation:portrait){.jo-w{width:calc(var(--w)*.44)}.ka-w:not(.ka-day){left:calc(50% - var(--w)*.25);width:calc(var(--w)*.5)}}
+.crop .jo-w{width:calc(var(--w)*.44)}.crop .ka-w:not(.ka-day){left:calc(50% - var(--w)*.25);width:calc(var(--w)*.5)}   /* only on screens narrow enough for the cut-down scenery, see CROP in trial4.js */
 /* after a phone has run short of memory once (see the top of trial4.js) */
 .lite .fin-wall{perspective:none}.lite .mq-track,.lite .tm-track{animation:none!important}.lite .sn{display:none}
+/* every other shape of screen */
+@media (max-width:359px){.nav-brand{white-space:nowrap;font-size:11px;letter-spacing:.06em}.nav-links a{padding:0 7px;font-size:11px}}
+@media (max-height:560px) and (orientation:landscape){.fin .ct-big{font-size:min(11vw,calc(20*var(--s,1svh)))}.fin-copy{padding-top:44px;gap:12px}.fin-af{padding:14px 26px}}
+@media (max-width:1100px) and (orientation:portrait) and (pointer:coarse){.fl{gap:calc(14*var(--s,1svh))}.fl-i{--pw:calc(78vw - 12px)}}
+@media (min-width:600px) and (max-width:1100px) and (orientation:portrait){.fl-i{--pw:calc(78vw - 12px);padding-left:7vw}.fl-i:nth-child(even){padding:0 7vw 0 0}.fl-first{padding:0 7vw 30px!important}.fl-cap .cap-t{font-size:clamp(40px,7vw,72px)}.fl-cap .cap-s{font-size:19px}.fl-cap .cap-k,.fl-cap .cap-x{font-size:14px}.nav a,.nav-links a{font-size:14px}}

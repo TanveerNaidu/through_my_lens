@@ -7,7 +7,7 @@
   "use strict";
   var T = window.TML_HOME; if (!T) return;
   var ALL = T.ALL, $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width: 860px)"), root = document.documentElement;
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, phone = matchMedia("(max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse)"), root = document.documentElement;
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
   /* sampled from the photos themselves: [its strongest colour, overall brightness 0-1, where that colour sits on the colour wheel in degrees, what you would call it,
