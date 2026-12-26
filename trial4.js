@@ -2,13 +2,24 @@
 (function () {
   if (document.getElementById("m")) return;   /* an older cached page already handed phones to mobile.js: leave it alone */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";   /* always open on the hero, not where the last visit ended */
+  /* phones: one screen height for the whole visit. Chrome on iPhone really resizes the page when its address bar slides away, svh and lvh included, and every section here is so many screens tall:
+     the page grew by thousands of pixels under the finger and jumped several photos at once. So the CSS asks for var(--s), var(--l) and var(--v) (light.css, trial4.css) and they are set here in pixels, once; only turning the phone changes them. */
+  const LOCK = { on: matchMedia("(max-width: 860px)").matches, s: 0, l: 0 };
+  LOCK.set = () => {
+    const st = document.documentElement.style; ["--s", "--l", "--v"].forEach((k) => st.removeProperty(k));
+    const read = (u) => { const d = document.createElement("div"); d.style.cssText = "position:absolute;left:0;top:0;width:1px;height:100" + u + ";visibility:hidden"; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
+    const ios = /iP(hone|od)/.test(navigator.userAgent), up = innerHeight > innerWidth;
+    LOCK.s = Math.min(read("svh") || innerHeight, innerHeight); LOCK.l = Math.max(read("lvh"), innerHeight, ios && up ? screen.height - 50 : 0);   /* scenes are cut a little taller, so they still fill the screen once the bar is gone */
+    st.setProperty("--s", LOCK.s / 100 + "px"); st.setProperty("--l", LOCK.l / 100 + "px"); st.setProperty("--v", LOCK.l / 100 + "px");
+  };
+  if (LOCK.on) LOCK.set();
   /* safety net: if a phone ever closes the page for lack of memory and loads it again, come back to the same spot without the intro, in a lighter version (no films, still closing wall). A normal reload or visit is left alone. */
   let LITE = false, resume = null;
   if (matchMedia("(max-width: 860px)").matches) try {
     const S = sessionStorage, at = JSON.parse(S.getItem("tmlAt") || "null"), left = S.getItem("tmlLeft"); S.removeItem("tmlLeft");
     if (at && !left && Date.now() - at.t < 60000 && at.y > innerHeight) { resume = at; S.setItem("tmlLite", "1"); }
     LITE = S.getItem("tmlLite") === "1"; if (LITE) document.documentElement.classList.add("lite");
-    let last = 0; addEventListener("scroll", () => { const n = Date.now(); if (n - last < 400) return; last = n; try { S.setItem("tmlAt", JSON.stringify({ y: Math.round(scrollY), w: innerWidth, t: n })); } catch (e) {} }, { passive: true });
+    let last = 0; addEventListener("scroll", () => { const n = Date.now(); if (n - last < 400) return; last = n; try { S.setItem("tmlAt", JSON.stringify({ y: Math.round(scrollY), w: innerWidth, s: LOCK.s, t: n })); } catch (e) {} }, { passive: true });
     addEventListener("pagehide", () => { try { S.setItem("tmlLeft", "1"); } catch (e) {} }); addEventListener("pageshow", (e) => { if (e.persisted) S.removeItem("tmlLeft"); });
     document.addEventListener("visibilitychange", () => { try { if (document.hidden) S.setItem("tmlLeft", "1"); else S.removeItem("tmlLeft"); } catch (e) {} });
   } catch (e) {}
@@ -19,7 +30,7 @@
   /* every photo, chapter, title and caption comes from site-data.js — the same list the Full Gallery and Scene pages use */
   const CH = (window.SITE_CHAPTERS || window.T3_CHAPTERS || []).map((c) => ({ ...c, photos: c.photos.map((p) => ({ ...p })) }));
   /* known portrait ratios (w/h) so space is reserved before load; anything else is measured on load */
-  const AR = { "kas-road-1200.jpg": .75, "ind-gate-1200.jpg": .667, "mc-gwagon-1200.jpg": .667, "mc-heli-1200.jpg": .667, "mc-tracker-1200.jpg": .667, "mo-ship-1400.jpg": .667, "nat-sunset-1400.jpg": .666, "sa-sandton.jpg": .659, "sa-glass.jpg": .667, "sa-madiba.jpg": .667, "ind-charminar.jpg": .667, "nat-mist.jpg": .667, "nat-terraces.jpg": .667, "nat-dragonfly.jpg": .727, "str-gridlock.jpg": .667, "str-911.jpg": .667, "str-sunday.jpg": .667, "work-seagull.jpg": .61, "work-sunset.jpg": .667, "work-plane.jpg": .567, "work-excavator.jpg": .667, "work-plant.jpg": .667 };
+  const AR = { "kas-summit.jpg": 1.778, "sa-jacaranda.jpg": 0.562, "kas-peaks.jpg": 1.333, "ct-wave.jpg": 0.562, "ct-cableway.jpg": 0.676, "ct-fog.jpg": 0.667, "ct-shore.jpg": 0.738, "kas-lake.jpg": 0.562, "kas-road-1200.jpg": .75, "ind-gate-1200.jpg": .667, "mc-gwagon-1200.jpg": .667, "mc-heli-1200.jpg": .667, "mc-tracker-1200.jpg": .667, "mo-ship-1400.jpg": .667, "nat-sunset-1400.jpg": .666, "sa-sandton.jpg": .659, "sa-glass.jpg": .667, "sa-madiba.jpg": .667, "ind-charminar.jpg": .667, "nat-mist.jpg": .667, "nat-terraces.jpg": .667, "nat-dragonfly.jpg": .727, "str-gridlock.jpg": .667, "str-911.jpg": .667, "str-sunday.jpg": .667, "work-seagull.jpg": .61, "work-sunset.jpg": .667, "work-plane.jpg": .567, "work-excavator.jpg": .667, "work-plant.jpg": .667 };
   const bs = (s) => s.replace(/^t4img\//, "");
   const ALL = [];
   CH.forEach((c) => c.photos.forEach((p) => { p.ch = c.name; p.chId = c.id; p.gi = ALL.length; ALL.push(p); }));
@@ -122,9 +133,8 @@
   /* hero field: one print per chapter in turn, scattered in depth */
   const mobQ = matchMedia("(max-width: 860px)");
   /* phones: one fixed screen height. Chrome's address bar slides in and out while you scroll and changes innerHeight;
-     using that would nudge every scene and re-measure the page mid-scroll (the jitter and jumps). 100svh never changes. */
-  const svhProbe = document.createElement("div"); svhProbe.style.cssText = "position:absolute;left:0;top:0;width:1px;height:100svh;visibility:hidden;pointer-events:none"; document.body.appendChild(svhProbe);
-  let SVH = svhProbe.offsetHeight || innerHeight;
+     using that would nudge every scene and re-measure the page mid-scroll (the jitter and jumps). so SVH is the locked height from the top of this file. */
+  let SVH = LOCK.s || innerHeight;
   const VH = () => (mobQ.matches ? SVH : innerHeight);
   const fieldEl = $("#field"), FN = Math.min(ALL.length, mobQ.matches ? 9 : 16), picks = [];
   /* hand-picked mix for the opening field (phones show the first 9); anything missing is topped up chapter by chapter */
@@ -167,7 +177,7 @@
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
   const _m = measure; measure = function () { _m(); measureStreet(); ntH = 0; hyF = false; joF = 0; FIN.m = null; if (typeof frame === "function") frame.dirty = true; };
   let lastW = innerWidth;
-  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; frame.zh = 0; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
+  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; frame.zh = 0; if (LOCK.on || mobQ.matches) LOCK.set(); SVH = LOCK.s || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
   if (window.ResizeObserver) new ResizeObserver(remeasure).observe(document.documentElement);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -210,7 +220,32 @@
   const readAll = () => { RC.clear(); [hero, zoom, eqS, ctS, rdS, ntSec, ntLy, hySec, hyLy, joSec, joLy, ctSc, ctLy, kaSec, kaLy].forEach((e) => e && rect(e)); if (ntW && !ntH) ntH = ntW.offsetHeight; LYS.forEach((L) => rect(L.el)); if (!CSS_SCROLL) strips.forEach((s) => rect(s.parentElement));
     if (ST) { [ST.root, ST.sc, ST.sa].forEach((e) => e && rect(e)); ST.rows.forEach(rect); ST.mrows.forEach(rect); ST.prows.forEach(rect); } };
   const prog = (el, vh) => { const r = rect(el); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
+  /* phones: the page's own glide. The finger still holds the page one to one; what changes is the throw. A flick travels most of a screen and settles gently instead of flying past four photos,
+     and because scroll and scenes now move in the same frame, they can never be a frame apart. Falls back to the phone's own scrolling if it can't keep up. */
+  const GL = FLOW && !reduce && "ontouchstart" in window ? (() => {
+    let d = null, g = null, off = false, run = 0, lastEnd = 0, slow = 0, n = 0, pt = 0; const lbx = $("#lb"), free = (e) => off || e.touches.length > 1 || lbx.classList.contains("on") || root0.classList.contains("lock"), root0 = document.documentElement, max = () => root0.scrollHeight - innerHeight;
+    addEventListener("touchstart", (e) => { const was = !!g; g = null; d = null; if (free(e)) return; const t = e.touches[0]; d = { x: t.clientX, y: t.clientY, c: t.clientY, s: scrollY, m: false, was, h: [[e.timeStamp, t.clientY]] }; }, { passive: true });
+    addEventListener("touchmove", (e) => {
+      if (!d) return; if (free(e) || !e.cancelable) { d = null; return; } const t = e.touches[0], dy = t.clientY - d.y;
+      if (!d.m) { if (scrollY <= 0 && dy > 0) { d = null; return; }   /* pull to refresh stays the browser's */ if (Math.abs(dy) >= 3) { d.m = true; d.y = t.clientY; d.s = scrollY; } }
+      e.preventDefault(); d.c = t.clientY; d.h.push([e.timeStamp, t.clientY]); if (d.h.length > 12) d.h.shift();
+    }, { passive: false });
+    const end = (e) => {
+      const q = d; d = null; if (!q) return; if (!q.m) { if (q.was && e.cancelable) e.preventDefault(); return; }   /* a touch that only stops the glide is not a tap on a photo */
+      const now = e.timeStamp, h = q.h.filter((p) => now - p[0] < 150); if (h.length < 2 || now - h[h.length - 1][0] > 100) return;
+      const v = (h[0][1] - h[h.length - 1][1]) / Math.max(8, h[h.length - 1][0] - h[0][0]); if (Math.abs(v) < 0.08) return;
+      const dir = Math.sign(v); run = now - lastEnd < 1300 && dir === GL_dir ? Math.min(run + 1, 2) : 0; GL_dir = dir; lastEnd = now;   /* flick after flick in one direction reaches a little further each time */
+      const cap = SVH * [0.72, 0.95, 1.2][run], D = cap * Math.tanh(Math.abs(v) * 380 / cap) * dir, y0 = scrollY; g = { y0, D: clamp(y0 + D, 0, max()) - y0, t0: 0, T: clamp(3 * Math.abs(D) / Math.abs(v), 800, 1250) };
+    };
+    let GL_dir = 0; addEventListener("touchend", end, { passive: false }); addEventListener("touchcancel", () => { d = null; }); addEventListener("wheel", () => { g = null; }, { passive: true }); addEventListener("click", () => { g = null; });
+    return { step(t) {
+      if (d && d.m) { const y = clamp(d.s + d.y - d.c, 0, max()); if (Math.abs(y - scrollY) >= 0.5) scrollTo({ top: y, behavior: "instant" }); }
+      else if (g) { if (!g.t0) g.t0 = t - 16; const u = Math.min(1, (t - g.t0) / g.T), y = g.y0 + g.D * (1 - Math.pow(1 - u, 3)); scrollTo({ top: y, behavior: "instant" }); if (u >= 1) g = null; }
+      if ((d && d.m) || g) { if (pt) { n++; slow += t - pt; } pt = t; if (n >= 90) { if (slow / n > 42) { off = true; g = d = null; } n = slow = 0; } } else pt = 0;
+    } };
+  })() : null;
   function frame(t) {
+    if (GL) GL.step(t);
     const dt = Math.min(0.05, Math.max(0.001, (t - (lastT || t - 16)) / 1000)); lastT = t;
     const mob = mobQ.matches, sy = scrollY;
     /* phones: when nothing scrolled and nothing is mid-animation, do no work at all this frame */
@@ -362,7 +397,7 @@
       hyS.style.opacity = (dn * (1 - cold * 0.92)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh + 0.12) / 0.2) : 1)).toFixed(3);
     } }
     /* Kashmir: up through the cloud, out above the peaks before dawn. The name stands behind the ridge, then the sun comes up into the real photo and the chapter carries straight on from it. */
-    if (kaSec) { const w = -rect(kaSec).top / vh, v = w - KO, cl = rect(kaLy).top / vh, on = w > -0.9 && cl > -0.02; const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
+    if (kaSec) { const w = -rect(kaSec).top / vh, v = w - KO, cl = rect(kaLy).top / vh, on = w > -0.9 && cl > (mob ? -0.6 : -0.02);   /* phones: the scene stays put behind the photo page a little longer, so a quick swipe never uncovers a gap */ const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
       const live = cl <= 0.001 ? "1" : "0"; if (kaSec.dataset.live !== live) kaSec.dataset.live = live;   /* the photo pages take over on the frame where both look the same */
       if (kaCap) { const oc = clamp(-cl / 0.1).toFixed(3); if (kaCap._o !== oc) { kaCap._o = oc; kaCap.style.opacity = oc; } }
       if (on) {
@@ -370,7 +405,7 @@
         const seen = v > -0.46 ? "1" : "0"; if (kaEl.dataset.seen !== seen) kaEl.dataset.seen = seen;
         kaV.style.opacity = veil.toFixed(3);
         const c1 = clamp((v + 0.9) / 0.95), c2 = clamp((v + 0.8) / 0.95), fo = (x) => clamp(x * 6) * clamp((1 - x) * 5);
-        kaA.style.transform = `translate3d(0,${(-90 + c1 * 215).toFixed(2)}svh,0)`; kaA.style.opacity = fo(c1).toFixed(3); kaB.style.transform = `translate3d(0,${(-105 + c2 * 240).toFixed(2)}svh,0) scaleX(-1)`; kaB.style.opacity = fo(c2).toFixed(3);
+        kaA.style.transform = `translate3d(0,${((-90 + c1 * 215) * vh / 100).toFixed(1)}px,0)`; kaA.style.opacity = fo(c1).toFixed(3); kaB.style.transform = `translate3d(0,${((-105 + c2 * 240) * vh / 100).toFixed(1)}px,0) scaleX(-1)`; kaB.style.opacity = fo(c2).toFixed(3);
         /* snow: three depths. The falling itself is CSS, so it never waits for script; here it only thickens, and streams past as the camera climbs through it */
         const up2 = eio(clamp((v + 0.96) / 0.76)), rush = Math.sin(Math.PI * clamp((v + 0.96) / 0.9)), sn = eio(clamp((w + 0.84) / 0.6)) * (1 - clamp((v + 0.3) / 0.5) * 0.45) * (1 - eio(clamp((1.2 - cl) / 0.8)));
         snE.forEach((el, i) => { const o2 = sn.toFixed(3); if (el._o !== o2) { el._o = o2; el.style.opacity = o2; el.style.visibility = sn > 0.004 ? "visible" : "hidden"; } el.style.transform = `scaleY(${(1 + rush * (0.5 + i * 0.45)).toFixed(3)}) translate3d(0,${((up2 * vh * SNK[i]) % SNT[i]).toFixed(1)}px,0)`; });
@@ -508,7 +543,7 @@
   const scene = (S, v) => S.ims.forEach((im) => { if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
   if (FLOW) {
     SCN.forEach((S) => { const io = new IntersectionObserver((es) => { es.forEach((e) => S.on[e.isIntersecting ? "add" : "delete"](e.target)); const v = S.on.size > 0; if (v !== S.v) { S.v = v; scene(S, v); } }, { rootMargin: "120% 0px" }); S.near.forEach((e) => io.observe(e)); });
-    const io = new IntersectionObserver((es) => es.forEach((e) => $$("img", e.target).forEach(e.isIntersecting ? hold : drop)), { rootMargin: "120% 0px" }); $$(".fl-i,.fl-bg,.mx-row,.fin-wall").forEach((e) => io.observe(e));
+    const io = new IntersectionObserver((es) => es.forEach((e) => $$("img", e.target).forEach(e.isIntersecting ? hold : drop)), { rootMargin: "190% 0px" }); $$(".fl-i,.fl-bg,.mx-row,.fin-wall").forEach((e) => io.observe(e));
     const ip = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.poster = e.target.dataset.poster; ip.unobserve(e.target); } }), { rootMargin: "150% 0px" }); $$("video[data-poster]").forEach((v) => ip.observe(v));
   }
   const wake = (tgt) => { if (FLOW) { if (tgt && tgt.nodeType) SCN.forEach((S) => { if (S.near.includes(tgt)) scene(S, true); }); return; } if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
@@ -635,7 +670,7 @@
   });
   /* arriving with a #section in the address (e.g. "← Index" from the Full Gallery): land on it once the layout is measured */
   const landing = byHash(location.hash);
-  if (resume && resume.w !== innerWidth) resume = null;
+  if (resume && (resume.w !== innerWidth || Math.abs(resume.s - LOCK.s) > 2)) resume = null;
   if (!landing) scrollTo({ top: resume ? resume.y : 0, behavior: "instant" });
   if (resume) addEventListener("load", () => { if (Math.abs(scrollY - resume.y) > 40 && scrollY < 10) scrollTo({ top: resume.y, behavior: "instant" }); }, { once: true });
   if (landing) addEventListener("load", () => setTimeout(() => goTo(landing), 60), { once: true });
@@ -664,7 +699,7 @@
 
   /* ---------- phones: scrolling is the browser's own, start to finish. No snap points, no script that moves the page. ----------
      Moving parts get their own graphics layer, but only in the sections on screen, so memory stays low; everything well off screen is let go completely (.far), because an iPhone closes a page that holds too much. */
-  if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => { e.target.classList.toggle("gpu", e.isIntersecting); e.target.classList.toggle("far", !e.isIntersecting); }), { rootMargin: "70% 0px" }); [hero, zoom, ntSec, rdS, eqS, ctS, $("#spectrum"), ...$$(".fl-i")].forEach((e) => e && io.observe(e)); }
+  if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => { e.target.classList.toggle("gpu", e.isIntersecting); e.target.classList.toggle("far", !e.isIntersecting); }), { rootMargin: "100% 0px" }); [hero, zoom, ntSec, rdS, eqS, ctS, $("#spectrum"), ...$$(".fl-i")].forEach((e) => e && io.observe(e)); }
 
   if (FLOW && !reduce && "IntersectionObserver" in window) { root.classList.add("flj"); const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -9% 0px" }); $$(".fl-i").forEach((el) => io.observe(el)); }
 
