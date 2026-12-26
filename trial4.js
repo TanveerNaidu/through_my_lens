@@ -2,6 +2,16 @@
 (function () {
   if (document.getElementById("m")) return;   /* an older cached page already handed phones to mobile.js: leave it alone */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";   /* always open on the hero, not where the last visit ended */
+  /* safety net: if a phone ever closes the page for lack of memory and loads it again, come back to the same spot without the intro, in a lighter version (no films, still closing wall). A normal reload or visit is left alone. */
+  let LITE = false, resume = null;
+  if (matchMedia("(max-width: 860px)").matches) try {
+    const S = sessionStorage, at = JSON.parse(S.getItem("tmlAt") || "null"), left = S.getItem("tmlLeft"); S.removeItem("tmlLeft");
+    if (at && !left && Date.now() - at.t < 60000 && at.y > innerHeight) { resume = at; S.setItem("tmlLite", "1"); }
+    LITE = S.getItem("tmlLite") === "1"; if (LITE) document.documentElement.classList.add("lite");
+    let last = 0; addEventListener("scroll", () => { const n = Date.now(); if (n - last < 400) return; last = n; try { S.setItem("tmlAt", JSON.stringify({ y: Math.round(scrollY), w: innerWidth, t: n })); } catch (e) {} }, { passive: true });
+    addEventListener("pagehide", () => { try { S.setItem("tmlLeft", "1"); } catch (e) {} }); addEventListener("pageshow", (e) => { if (e.persisted) S.removeItem("tmlLeft"); });
+    document.addEventListener("visibilitychange", () => { try { if (document.hidden) S.setItem("tmlLeft", "1"); else S.removeItem("tmlLeft"); } catch (e) {} });
+  } catch (e) {}
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,6 +28,12 @@
   const ease = (t) => 1 - Math.pow(1 - t, 3), eio = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const zoom = $("#zoom");
   const strip = (c) => { let l = c.photos.slice(0, 6); while (l.length < 5) l = l.concat(c.photos); return l.slice(0, 6).map((p) => `<div class="sp-t" style="flex:${AR[bs(p.src)] || 1.5}"><img src="${p.src}" alt="" loading="lazy" decoding="async" /></div>`).join(""); };
+  /* pictures get their size list before they reach the page. (Safari starts on a plain src the moment it sees one, so it used to fetch and unpack every full-size original as well.) */
+  const VAR = { "mo-ship-1400.jpg": "mo-ship", "nat-sunset-1400.jpg": "nat-sunset", "kas-summit.jpg": "kas-summit", "ind-gate-1200.jpg": "ind-gate", "kas-road-1200.jpg": "kas-road", "mc-gwagon-1200.jpg": "mc-gwagon", "mc-heli-1200.jpg": "mc-heli", "mc-tracker-1200.jpg": "mc-tracker" }, VW = { "mo-ship": [800, 1400, 2000], "nat-sunset": [800, 1400, 2000], "kas-summit": [1000, 1800, 2800], "ind-gate": [800, 1200, 1717], "kas-road": [800, 1200, 1800], "mc-gwagon": [800, 1200, 1685], "mc-heli": [800, 1200, 1717], "mc-tracker": [800, 1200, 1717] };
+  const ssOf = (s) => { const k = VAR[bs(s)]; return k ? VW[k].map((w) => `${k}-${w}.webp ${w}w`).join(", ") : (window.TML_SS ? TML_SS(s) : ""); };
+  const sizesOf = (im, el) => { const q = (x) => im.closest(x) || (el && el.closest(x)); return q(".vs-s,.du-bg,.ka-day,.zm-win,.zm-next,.hero-bg") ? "100vw" : q(".ch-strip,.sa-th,.sd-line") ? "(max-width:860px) 150px, 16vw" : q(".fin-wall") ? "(max-width:860px) 30vw, 26vw" : q(".ab-in,.sa-prev,.fp,.ix-side") ? "(max-width:860px) 36vw, 22vw" : "(max-width:860px) 62vw, 50vw"; };
+  const applySS = (root, el) => $$("img", root).forEach((im) => { if (im.srcset) return; const v = ssOf(im.getAttribute("src") || ""); if (v) { im.sizes = sizesOf(im, el); im.srcset = v; } });
+  const put = (el, html) => { const t = document.createElement("template"); t.innerHTML = html; applySS(t.content, el); el.append(document.importNode(t.content, true)); };
   const img = (p, eager) => `<img src="${p.src}" alt="${esc(p.alt || "")}"${eager ? "" : ' loading="lazy"'} decoding="async" />`;
   const btn = (p) => `<button type="button" class="print" data-gi="${p.gi}" style="--ar:${AR[bs(p.src)] || 1.5}" aria-label="Open photo: ${esc(p.t)}">${img(p)}</button>`;
   const deco = (p, cls, style, eager) => `<div class="print ${cls || ""}" style="--ar:${AR[bs(p.src)] || 1.5};${style || ""}">${img(p, eager)}</div>`;
@@ -29,14 +45,16 @@
   const FLOW = matchMedia("(max-width: 860px)").matches;
   const flow = (c) => { const n = c.photos.length, P = c.photos, full = LAYOUT[c.id] === "duo";
     return `${full ? `<div class="fl-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>` : ""}<div class="fl">${P.map((p, i) => `<figure class="fl-i${full && !i ? " fl-first" : ""}">${full && !i ? "" : btn(p)}<figcaption class="fl-cap"><p class="cap-k">${esc(c.name)} — ${i + 1} / ${n}</p><h3 class="cap-t">${esc(p.t)}</h3>${p.story ? `<p class="cap-s">${esc(p.story)}</p>` : ""}${p.exif ? `<p class="cap-x">${esc(p.exif)}</p>` : ""}</figcaption></figure>`).join("")}</div>`; };
+  /* wide scenery: an upright phone only ever sees the middle, so it gets just the middle (-m files) and unpacks a third as much */
+  const pic = (k) => `<picture><source media="(max-width:860px) and (orientation:portrait)" srcset="${k}-m.webp" />`;
   const JOIN = !!(zoom && CH[2] && CH[0].photos[0].src === "sa-tower.jpg" && CH[1].id === "capetown" && CH[2].id === "india");
   const JK = JOIN && !!CH[3] && CH[3].id === "kashmir" && CH[3].photos[0].src === "kas-peaks.jpg";   /* ...and Kashmir joins on: the camera climbs out of Hyderabad through the cloud */
-  const kaScene = (c) => { const im = (k, x) => `<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><div class="sn sn1"><i></i></div><div class="sn sn2"><i></i></div><div class="sn sn3"><i></i></div></div>`; };
+  const kaScene = (c) => { const im = (k, x) => `${k === "kas-cloud" ? "" : pic(k)}<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />${k === "kas-cloud" ? "" : "</picture>"}`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><div class="sn sn1"><i></i></div><div class="sn sn2"><i></i></div><div class="sn sn3"><i></i></div></div>`; };
   const hyScene = (c) => `<div class="hy" id="hy" aria-hidden="true"><div class="hy-sky" id="hyK"></div>${JK ? `<div class="hy-cold" id="hyC"></div>` : ""}<div class="hy-clip"><div class="hy-word" id="hyW">${[...c.name].map((l, i) => `<span style="--k:${i};--o:${(i * 5) % 9};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="hy-land" id="hyL">${JOIN ? `<img class="hy-tail" src="hyd-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}<img src="hyd-skyline.webp" srcset="hyd-skyline-sm.webp 1000w, hyd-skyline.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" />${JK ? `<img class="hy-white" id="hyN" src="hyd-snow.webp" srcset="hyd-snow-sm.webp 1000w, hyd-snow.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" />` : ""}</div><div class="hy-foot" id="hyG"></div>${JK ? `<div class="hy-frost" id="hyO"></div>` : ""}<div class="hy-shade" id="hyS"></div></div>`;
   $("#ixList").innerHTML = CH.map((c, i) => `<li style="--i:${i};--c:var(--lt-${c.id})"><a href="#${c.id}" data-i="${i}">${esc(c.name)}<span class="ix-meta">${esc(c.place)}</span></a></li>`).join("");
-  $("#ixA").innerHTML = CH.map((c, i) => deco(c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
-  $("#ixB").innerHTML = CH.map((c, i) => deco(c.photos[1] || c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
-  $("#chapters").innerHTML = CH.map((c, ci) => {
+  put($("#ixA"), CH.map((c, i) => deco(c.photos[0], "ix-p" + (i ? "" : " on"))).join(""));
+  put($("#ixB"), CH.map((c, i) => deco(c.photos[1] || c.photos[0], "ix-p" + (i ? "" : " on"))).join(""));
+  put($("#chapters"), CH.map((c, ci) => {
     const ly0 = LAYOUT[c.id] || CYCLE[ci % CYCLE.length], ly = FLOW && ly0 !== "street" && ly0 !== "mosaic" ? "flow" : ly0, n = c.photos.length, P = c.photos; let body, wrap = "pin";
     if (ly === "street") return `<div id="rideSlot"></div>`;   /* Machines lives inside the ride section: "Getting there" first, then the machines over the videos */
     if (ly === "flow") { wrap = "fl-w"; body = flow(c); }
@@ -65,24 +83,24 @@
     if (lead && P[0].src === "sa-tower.jpg") {
       const ss = (k) => `src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 150vh)" alt="" loading="lazy" decoding="async"`, n2 = c.name.length;
       const cc = CH[1] && CH[1].id === "capetown" ? CH[1] : null, hc = JOIN ? CH[2] : null;   /* Cape Town plays on the same pinned scene: the skyline sinks, Table Mountain rises under the same storm */
-      const jh = `<div class="hy jo" id="jo" aria-hidden="true"><div class="jo-w jo-sky" id="joK"><img id="joA" ${ss("jhb-sky")} /><img id="joL" ${ss("ct-sky")} />${cc ? `<img id="joMo" ${ss("ct-morning")} />` : ""}<img id="joN" ${ss("jhb-sky-dusk")} /></div><div class="jo-dusk" id="joD"></div>${cc ? `<div class="cp-glow" id="ctG"></div>` : ""}${hc ? `<div class="hy-sky" id="joH"></div>` : ""}<div class="hy-clip"><div class="hy-word jo-word" id="joW">${[...c.name].map((l, i) => `<span style="--i:${i};--o:${(i * 5) % n2};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>${cc ? `<div class="hy-word cp-word" id="ctW">${[...cc.name].map((l, i) => l === " " ? `<i></i>` : `<span style="--o:${i};--t:${[5, -4, 7, -5, 0, -6, 4, -7, 5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>` : ""}</div><div class="jo-cloud" id="joV"><img src="jhb-cloud.webp" alt="" loading="lazy" decoding="async" /></div>${cc ? `<div class="cp-m" id="ctT"><img id="ctN" src="ct-table.webp" srcset="ct-table-sm.webp 1000w, ct-table.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img id="ctD" src="ct-day.webp" srcset="ct-day-sm.webp 1000w, ct-day.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img class="cp-l" src="ct-lights.webp" alt="" loading="lazy" decoding="async" />${hc ? `<img class="cp-tail" src="ct-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}</div>` : ""}<div class="jo-w jo-city" id="joC"><img ${ss("jhb-city-dusk")} /><img id="joB" ${ss("jhb-city")} /></div><div class="hy-shade" id="joS"></div></div>${hc ? hyScene(hc) : ""}${JK ? kaScene(CH[3]) : ""}`, jo2 = `<header class="ch-head hy-head jo-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="joM">${esc(c.place)} · ${n} frames</p></header>`;
+      const jh = `<div class="hy jo" id="jo" aria-hidden="true"><div class="jo-w jo-sky" id="joK">${pic("jhb-sky")}<img id="joA" ${ss("jhb-sky")} /></picture>${pic("ct-sky")}<img id="joL" ${ss("ct-sky")} /></picture>${cc ? `${pic("ct-morning")}<img id="joMo" ${ss("ct-morning")} /></picture>` : ""}${pic("jhb-sky-dusk")}<img id="joN" ${ss("jhb-sky-dusk")} /></picture></div><div class="jo-dusk" id="joD"></div>${cc ? `<div class="cp-glow" id="ctG"></div>` : ""}${hc ? `<div class="hy-sky" id="joH"></div>` : ""}<div class="hy-clip"><div class="hy-word jo-word" id="joW">${[...c.name].map((l, i) => `<span style="--i:${i};--o:${(i * 5) % n2};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>${cc ? `<div class="hy-word cp-word" id="ctW">${[...cc.name].map((l, i) => l === " " ? `<i></i>` : `<span style="--o:${i};--t:${[5, -4, 7, -5, 0, -6, 4, -7, 5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>` : ""}</div><div class="jo-cloud" id="joV"><img src="jhb-cloud.webp" alt="" loading="lazy" decoding="async" /></div>${cc ? `<div class="cp-m" id="ctT"><img id="ctN" src="ct-table.webp" srcset="ct-table-sm.webp 1000w, ct-table.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img id="ctD" src="ct-day.webp" srcset="ct-day-sm.webp 1000w, ct-day.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img class="cp-l" src="ct-lights.webp" alt="" loading="lazy" decoding="async" />${hc ? `<img class="cp-tail" src="ct-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}</div>` : ""}<div class="jo-w jo-city" id="joC">${pic("jhb-city-dusk")}<img ${ss("jhb-city-dusk")} /></picture>${pic("jhb-city")}<img id="joB" ${ss("jhb-city")} /></picture></div><div class="hy-shade" id="joS"></div></div>${hc ? hyScene(hc) : ""}${JK ? kaScene(CH[3]) : ""}`, jo2 = `<header class="ch-head hy-head jo-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="joM">${esc(c.place)} · ${n} frames</p></header>`;
       return `<div class="jc">${jh}<section class="ch ch-lead ch-hy ch-jo" id="${c.id}" data-screen-label="${esc(c.name)}" data-pre="zoom">${jo2}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${cc ? "" : "</div>"}`;
     }
     if (JK && ci === 3) return `<section class="ch ch-ka" id="${c.id}" data-screen-label="${esc(c.name)}"><header class="ch-head hy-head ka-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="kaM">${esc(c.place)} · ${n} frames</p></header><div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section></div>`;
     if (c.id === "capetown" && ci === 1 && zoom && CH[0].photos[0].src === "sa-tower.jpg") return `<section class="ch ch-ct" id="${c.id}" data-screen-label="${esc(c.name)}"><header class="ch-head hy-head cp-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="ctM">${esc(c.place)} · ${n} frames</p></header><div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${JOIN ? "" : "</div>"}`;
     return `<section class="ch${lead ? " ch-lead" : ""}" id="${c.id}" data-screen-label="${esc(c.name)}"${lead ? ' data-pre="zoom"' : ""}>${head}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>`;
-  }).join("");
+  }).join(""));
   { const slot = $("#rideSlot"), ride = $("#ride"); if (slot && ride) slot.replaceWith(ride); }
   if (zoom && CH[0]) { const c = CH[0], p = c.photos[0], mm = (x) => +((x && x.exif || "").match(/(\d+)\s*mm/) || [])[1], f0 = mm(ALL.find((q) => q.src === "ct-aerial.jpg")), f1 = mm(p), LENS = f0 && f1 && f1 > f0 ? [f0, f1, p.exif.split("·").slice(1).map((x) => x.trim()).join(" · ")] : null;   /* the real focal lengths of the aerial just seen and of this photo */
     if (LENS) { zoom.dataset.f0 = f0; zoom.dataset.f1 = f1; }
-    $(".zm-pin", zoom).insertAdjacentHTML("beforeend", `<div class="zm-field" id="zmField" aria-hidden="true"><div class="zm-next" id="zmNext"><img src="${p.src}" alt="" decoding="async" /></div>${LENS ? `<div class="zm-af" id="zmAf"><i></i><i></i><i></i><i></i></div>` : ""}<div class="zm-lbl" id="zmLbl"><div>${LENS ? `<p class="zm-mm"><b id="zmMm">${LENS[0]}</b><small>mm</small></p><p class="zm-x">${esc(LENS[2])}</p>` : ""}</div></div></div>${$("#jo") ? "" : `<div class="zm-head" id="zmHead"><h2 class="zm-name" data-fit="100"><span>${esc(c.name)}</span></h2><div class="ch-meta"><p>${esc(c.place)} · ${c.photos.length} frames</p><p class="ch-intro">${esc(c.intro)}</p></div></div>`}`); }
+    put($(".zm-pin", zoom), `<div class="zm-field" id="zmField" aria-hidden="true"><div class="zm-next" id="zmNext"><img src="${p.src}" alt="" decoding="async" /></div>${LENS ? `<div class="zm-af" id="zmAf"><i></i><i></i><i></i><i></i></div>` : ""}<div class="zm-lbl" id="zmLbl"><div>${LENS ? `<p class="zm-mm"><b id="zmMm">${LENS[0]}</b><small>mm</small></p><p class="zm-x">${esc(LENS[2])}</p>` : ""}</div></div></div>${$("#jo") ? "" : `<div class="zm-head" id="zmHead"><h2 class="zm-name" data-fit="100"><span>${esc(c.name)}</span></h2><div class="ch-meta"><p>${esc(c.place)} · ${c.photos.length} frames</p><p class="ch-intro">${esc(c.intro)}</p></div></div>`}`); }
   const bySrc = (s) => ALL.find((p) => bs(p.src) === s);
   /* About: a full bento of photos, numbers and places */
   const p2 = (n) => String(n).padStart(2, "0");
   const abPh = (s, cls) => { const p = bySrc(s); return p ? `<button type="button" class="ab-ph ${cls}" data-gi="${p.gi}" data-rv="" aria-label="Open photo: ${esc(p.t)}"><img src="${p.src}" alt="${esc(p.alt || "")}" loading="lazy" decoding="async" /><span class="ab-tag mono">${esc(p.t)} · ${esc(p.ch)}</span></button>` : `<div class="ab-card ${cls}"></div>`; };
   const mm = ALL.map((p) => +((p.exif || "").match(/(\d+)mm/) || [])[1]).filter(Boolean);
   const abEl = $("#abBento");
-  if (abEl) abEl.innerHTML = [
+  if (abEl) put(abEl, [
     abPh("work-sunset.jpg", "b-a"),
     `<div class="ab-card b-bio" data-rv=""><p class="mono ab-lbl">About</p><p class="ab-bio">Camera in hand, mostly lost in the details. Chasing raw light and honest moments.</p><p class="mono ab-sub">New drops all the time</p></div>`,
     abPh("work-seagull.jpg", "b-c"),
@@ -93,13 +111,13 @@
     `<div class="ab-card b-range" data-rv=""><b class="ab-num">${mm.length ? Math.min(...mm) + "–" + Math.max(...mm) + "mm" : "2"}</b><span class="mono">${mm.length ? "Focal range" : "Continents"}</span></div>`,
     `<div class="ab-card b-tags" data-rv=""><p class="mono ab-lbl">Into</p><ul>${["Golden hour chaser", "Long lens", "Street", "Always learning", "No two frames alike", "Two continents"].map((t) => `<li>${t}</li>`).join("")}</ul></div>`,
     `<a class="ab-card b-ig" data-rv="" href="https://instagram.com/tanveer_ttn"><span class="mono">Follow along</span><b>@tanveer_ttn</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></a>`
-  ].join("");
+  ].join(""));
   const names = CH.map((c) => `<span>${esc(c.name)}</span>`).join(""); $("#tm").innerHTML = names + names + names + names;
   const PHONE = matchMedia("(max-width: 860px)").matches;   /* phones: fewer moving image rows = far less memory, no tab reloads */
-  const mqRow = (list) => { let h = list.slice(); while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
+  const mqRow = (list) => { let h = list.slice(); if (PHONE) { /* only as many prints as it takes to cross the slanted wall once, then the loop repeats them */ const sum = () => h.reduce((a, p) => a + (AR[bs(p.src)] || 1.5), 0), need = 2.35 * innerWidth / (0.325 * Math.min(innerHeight, 1000) - 10); while (h.length > 3 && sum() - (AR[bs(h[h.length - 1].src)] || 1.5) > need) h.pop(); while (h.length && sum() < need) h = h.concat(list.slice(0, 2)); return [...h, ...h].map((p) => deco(p)).join(""); } while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
   /* closing wall: rows of moving prints, each a different share of the photos, alternating direction and speed (three rows on phones, four on computers) */
   const MQ = PHONE ? 3 : 4, mqs = Array.from({ length: MQ }, (_, k) => ALL.filter((_, i) => i % MQ === k));
-  [0, 1, 2, 3].forEach((k) => { const el = $("#mq" + (k + 1)), list = mqs[k]; if (!el) return; if (!list) { el.parentElement.style.display = "none"; return; } if (PHONE) list.splice(11); el.innerHTML = mqRow(list); el.style.setProperty("--dur", Math.max(10, list.length) * [8, 9.5, 8.8, 10][k] + "s"); });
+  [0, 1, 2, 3].forEach((k) => { const el = $("#mq" + (k + 1)), list = mqs[k]; if (!el) return; if (!list) { el.parentElement.style.display = "none"; return; } if (PHONE) list.splice(11); put(el, mqRow(list)); el.style.setProperty("--dur", Math.max(10, list.length) * [8, 9.5, 8.8, 10][k] + "s"); });
 
   /* hero field: one print per chapter in turn, scattered in depth */
   const mobQ = matchMedia("(max-width: 860px)");
@@ -113,7 +131,7 @@
   const HERO = ["kas-summit.jpg", "mc-heli-1200.jpg", "nat-sunset-1400.jpg", "ind-gate-1200.jpg", "ct-lions.jpg", "mc-tracker-1200.jpg", "sa-jacaranda.jpg", "kas-road-1200.jpg", "mo-ship-1400.jpg", "ct-wave.jpg", "str-911.jpg", "nat-waterfall.jpg", "work-seagull.jpg", "mc-gwagon-1200.jpg", "ct-aerial.jpg", "kas-peaks.jpg"];
   HERO.forEach((s) => { const p = bySrc(s); if (p && picks.length < FN) picks.push(p); });
   for (let r = 0; picks.length < FN && r < 40; r++) for (const c of CH) { const p = c.photos[r]; if (p && picks.length < FN && !picks.includes(p)) picks.push(p); }
-  fieldEl.innerHTML = picks.map((p, k) => `<div class="fp">${deco(p, "", `--i:${k}`, true)}</div>`).join("");
+  put(fieldEl, picks.map((p, k) => `<div class="fp">${deco(p, "", `--i:${k}`, true)}</div>`).join(""));;
   const field = $$(".fp", fieldEl).map((el, k) => {
     const a = k * 2.39996 + 0.6, rad = 0.19 + 0.31 * Math.sqrt((k + 0.5) / FN);   /* scatter kept inside the screen so no print is cut off */
     let fx = Math.cos(a) * rad * 1.08, fy = Math.sin(a) * rad * 0.84 - 0.04; if (mobQ.matches ? fy > 0.08 : (fx < 0.02 && fy > 0.1)) { fx = mobQ.matches ? fx : -fx + 0.12; fy = -fy * 0.8 - (mobQ.matches ? 0.06 : 0); }
@@ -121,11 +139,6 @@
   });
 
   /* ---------- sharp, light images: Lanczos-resized WebP variants, picked per screen size and pixel density ---------- */
-  const VAR = { "mo-ship-1400.jpg": "mo-ship", "nat-sunset-1400.jpg": "nat-sunset", "kas-summit.jpg": "kas-summit", "ind-gate-1200.jpg": "ind-gate", "kas-road-1200.jpg": "kas-road", "mc-gwagon-1200.jpg": "mc-gwagon", "mc-heli-1200.jpg": "mc-heli", "mc-tracker-1200.jpg": "mc-tracker" }, VW = { "mo-ship": [800, 1400, 2000], "nat-sunset": [800, 1400, 2000], "kas-summit": [1000, 1800, 2800], "ind-gate": [800, 1200, 1717], "kas-road": [800, 1200, 1800], "mc-gwagon": [800, 1200, 1685], "mc-heli": [800, 1200, 1717], "mc-tracker": [800, 1200, 1717] };
-  const ssOf = (s) => { const k = VAR[bs(s)]; return k ? VW[k].map((w) => `${k}-${w}.webp ${w}w`).join(", ") : (window.TML_SS ? TML_SS(s) : ""); };
-  const sizesOf = (im) => im.closest(".vs-s,.du-bg,.ka-day,.zm-win,.zm-next,.hero-bg") ? "100vw" : im.closest(".ch-strip,.sa-th,.sd-line") ? "(max-width:860px) 150px, 16vw" : im.closest(".fin-wall") ? "(max-width:860px) 46vw, 26vw" : im.closest(".ab-in,.sa-prev,.fp,.ix-side") ? "(max-width:860px) 36vw, 22vw" : "(max-width:860px) 62vw, 50vw";
-  const applySS = (root) => $$("img", root).forEach((im) => { if (im.srcset) return; const v = ssOf(im.getAttribute("src") || ""); if (v) { im.sizes = sizesOf(im); im.srcset = v; } });
-  applySS(document);
   /* ---------- images: fade in, learn real ratio ---------- */
   const FIN = { p: 0, m: null, on: null };
   let hyF = false, hyUp = 0, hyA = 0, hyB = 0, joF = 0, joU = 0, joX = 0, hyX = 0, hyD = 0, joH = 0, ctH = 0, ctY = 0, joY0 = 0, ntH = 0;   /* height of the Nature film, re-read after every layout change */
@@ -408,8 +421,8 @@
     { const r = rect(ctS); if (r.top < vh * 1.1 && r.bottom > 0) {
       const en = reduce ? 1 : ease(clamp(1 - r.top / vh)), run = r.height - vh, p = reduce || run < 40 ? 1 : clamp(-r.top / (run * 0.88)); FIN.p += (p - FIN.p) * k; const q = FIN.p;
       const a = eio(clamp(q / 0.72)), on = q > 0.56;
-      finPl.style.transform = `rotateX(${(a * 26).toFixed(2)}deg) rotate(${(-a * 9).toFixed(2)}deg) scale(${(1.02 + a * 0.4).toFixed(4)})`;
-      finRows.forEach((el, i) => { el.style.transform = `translate3d(${((1 - en) * (i % 2 ? 34 : -34) + pmx * (i % 2 ? 0.5 : -0.5)).toFixed(2)}vw,0,0)`; });
+      finPl.style.transform = `rotateX(${(a * 26).toFixed(2)}deg) rotate(${(-a * 9).toFixed(2)}deg) scale(${((1.02 + a * 0.4) * (FLOW ? 1 / 0.6 : 1)).toFixed(4)})`;
+      finRows.forEach((el, i) => { el.style.transform = `translate3d(${((1 - en) * (i % 2 ? 34 : -34) * (FLOW ? 0.6 : 1) + pmx * (i % 2 ? 0.5 : -0.5)).toFixed(2)}vw,0,0)`; });
       if (!FIN.m) { const P = finPin.getBoundingClientRect(), F = finAf.getBoundingClientRect(), e = mob ? 12 : 24; FIN.m = [P.left + e - F.left, P.top + (mob ? 66 : 74) - F.top, P.right - e - F.right, P.top + vh - e - F.bottom]; }   /* how far each corner is from the edge of the screen */
       if (FIN.on !== on) { FIN.on = on; ctS.classList.toggle("lock-on", on); if (on) finBr.forEach((el) => { el.style.transform = ""; }); }
       if (!on) { const o = 1 - eio(clamp((q - 0.06) / 0.5)) * 0.86, m = FIN.m; finBr.forEach((el, i) => { el.style.transform = `translate3d(${(m[i % 2 ? 2 : 0] * o).toFixed(1)}px,${(m[i > 1 ? 3 : 1] * o).toFixed(1)}px,0)`; }); }
@@ -488,7 +501,17 @@
   $$("#chapters section, #ride, #contact").forEach((s) => warm.observe(s));
 
   /* the pinned city scenes and the video covers are not on the first screen, so they wait: they load once the page has settled, or the moment you scroll or pick a chapter */
-  let woke = false; const wake = () => { if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
+  let woke = false; const KEEP = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  /* phones: a picture is only held while it is within a couple of screens. Its box never changes size, so nothing moves when it is let go or fetched back (from the browser's own cache) */
+  const so = (im) => im.parentElement && im.parentElement.tagName === "PICTURE" ? im.previousElementSibling : null, hold = (im) => { if (!im._out) return; im._out = false; const o = so(im); if (o && im._so) o.srcset = im._so; if (im._ss) im.srcset = im._ss; im.src = im._src; }, drop = (im) => { if (im._out || !im.complete || !im.naturalWidth) return; im._out = true; im._src = im.getAttribute("src"); im._ss = im.getAttribute("srcset"); const o = so(im); if (o) { im._so = o.getAttribute("srcset"); o.srcset = KEEP; } im.removeAttribute("srcset"); im.src = KEEP; };
+  const SCN = FLOW ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + " img")), near: near.filter(Boolean), on: new Set() })) : [];
+  const scene = (S, v) => S.ims.forEach((im) => { if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
+  if (FLOW) {
+    SCN.forEach((S) => { const io = new IntersectionObserver((es) => { es.forEach((e) => S.on[e.isIntersecting ? "add" : "delete"](e.target)); const v = S.on.size > 0; if (v !== S.v) { S.v = v; scene(S, v); } }, { rootMargin: "120% 0px" }); S.near.forEach((e) => io.observe(e)); });
+    const io = new IntersectionObserver((es) => es.forEach((e) => $$("img", e.target).forEach(e.isIntersecting ? hold : drop)), { rootMargin: "120% 0px" }); $$(".fl-i,.fl-bg,.mx-row,.fin-wall").forEach((e) => io.observe(e));
+    const ip = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.poster = e.target.dataset.poster; ip.unobserve(e.target); } }), { rootMargin: "150% 0px" }); $$("video[data-poster]").forEach((v) => ip.observe(v));
+  }
+  const wake = (tgt) => { if (FLOW) { if (tgt && tgt.nodeType) SCN.forEach((S) => { if (S.near.includes(tgt)) scene(S, true); }); return; } if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
   addEventListener("load", () => setTimeout(wake, 1600), { once: true }); addEventListener("scroll", wake, { once: true, passive: true });
 
   /* ---------- reveals ---------- */
@@ -508,7 +531,7 @@
     else if (sv === "grid") o = `${svH(SC)}<div class="sb-grid">${P.map((p, i) => `<button type="button" class="sb-cell" data-gi="${p.gi}" aria-label="Open photo: ${esc(p.t)}"><span class="sb-img"><img src="${p.src}" alt="${esc(p.alt || "")}" loading="lazy" decoding="async" /></span><span class="sb-cap mono"><span>${pad(i + 1)} — ${esc(p.t)}</span><span>${esc((p.exif || "").split(" · ")[0])}</span></span></button>`).join("")}<div class="sb-cell sb-info mono"><span>The everyday, noticed.</span><span>Tap any frame to open it.</span></div></div><div class="sb-word" aria-hidden="true"><div data-fit="100"><span>${esc(SC.name.toLowerCase())}</span></div></div>`;
     else if (sv === "reel") o = `<div class="sc"><div class="sc-pin">${svH(SC)}<div class="sc-row">${P.map((p, i) => `<figure class="sc-it"><button type="button" data-gi="${p.gi}" aria-label="Open photo: ${esc(p.t)}"><img src="${p.src}" alt="${esc(p.alt || "")}" style="${arS(p)}" decoding="async" /></button><figcaption class="mono"><span>${pad(i + 1)}</span><span>${esc(p.t)}</span><span>${esc(p.exif || "")}</span></figcaption></figure>`).join("")}</div></div></div>`;
     else o = `${svH(SC)}<div class="sd">${P.map((p, i) => `<div class="sd-line" data-rv=""><button type="button" data-gi="${p.gi}" aria-label="Open photo: ${esc(p.t)}"><img src="${p.src}" alt="${esc(p.alt || "")}" style="${arS(p)}" loading="lazy" decoding="async" /></button><span class="sd-t">${esc(p.t)}</span><span class="sd-m mono">${pad(i + 1)}<br />${esc(p.exif || "")}</span></div>`).join("")}</div>`;
-    svEl.innerHTML = o; ly.dataset.v = sv; applySS(svEl);
+    svEl.textContent = ""; put(svEl, o); ly.dataset.v = sv;
     $$("img", svEl).forEach((im) => { const done = () => { im.classList.add("ld"); remeasure(); }; if (im.complete && im.naturalWidth) done(); else { im.addEventListener("load", done, { once: true }); im.addEventListener("error", done, { once: true }); } });
     $$("[data-rv]", svEl).forEach((el) => io.observe(el));
     ST = { v: sv, root: ly, rows: $$(".sa-row", svEl), sa: $(".sa", svEl), prev: $(".sa-prev", svEl), pimgs: $$(".sa-prev img", svEl), cur: -1, hov: -1, y: null, sc: $(".sc", svEl), row: $(".sc-row", svEl), over: 0, sp: 0, word: $(".sb-word", svEl), prows: $$(".sp-row", svEl), mrows: $$(".mx-row", svEl) };
@@ -542,7 +565,7 @@
   if (vid) {
     let vset = false;
     new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting && !vset) { vset = true; const sm = matchMedia("(max-width: 860px)").matches || (navigator.connection && navigator.connection.saveData); vid.src = sm ? vid.dataset.srcSm : vid.dataset.src; vid.preload = "auto"; }
+      if (e.isIntersecting && !vset && !LITE) { vset = true; const sm = matchMedia("(max-width: 860px)").matches || (navigator.connection && navigator.connection.saveData); vid.src = sm ? vid.dataset.srcSm : vid.dataset.src; vid.preload = "auto"; }
     }), { rootMargin: "100% 0px" }).observe(vid);
     if (!reduce) new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }), { threshold: 0.1 }).observe(vid);
     /* phones: drop the clip's buffers when it is far away; it reloads (tiny file) if you come back */
@@ -552,7 +575,7 @@
   /* Nature film: loads when near, plays only while on screen, freed on phones once well past. Data saver keeps the still. */
   const ntV = $("#ntV");
   if (ntV) {
-    ntV.muted = true; let nset = false, seen = false; const saver = !!(navigator.connection && navigator.connection.saveData), go = () => { if (seen && nset && !reduce) ntV.play().catch(() => {}); };
+    ntV.muted = true; let nset = false, seen = false; const saver = LITE || !!(navigator.connection && navigator.connection.saveData), go = () => { if (seen && nset && !reduce) ntV.play().catch(() => {}); };
     new IntersectionObserver((es) => es.forEach((e) => {
       if (e.isIntersecting) { if (!nset && !saver && !reduce) { nset = true; ntV.src = mobQ.matches ? ntV.dataset.srcP : ntV.dataset.src; ntV.preload = "auto"; go(); } }
       else if (nset && mobQ.matches) { nset = false; ntV.pause(); ntV.removeAttribute("src"); ntV.load(); }
@@ -582,7 +605,7 @@
       setTimeout(() => { old.classList.remove("was"); if (old !== rvs[RD.act]) old.pause(); cue(); }, FADE * 1000 + 80);
       RD.cutAt = now; RD.cutLen = CUTS[RD.ci++ % CUTS.length] * 1000;
     };
-    const load = () => { if (set) return; set = true; rvs.forEach((v) => { v.src = pick(v); v.preload = "auto"; }); cue(); };
+    const load = () => { if (set || LITE) return; set = true; rvs.forEach((v) => { v.src = pick(v); v.preload = "auto"; }); cue(); };
     const unload = () => { if (!set) return; set = false; RD.playing = false; rvs.forEach((v) => { v.pause(); v._ok = false; v.removeAttribute("src"); v.load(); }); };
     new IntersectionObserver((es) => es.forEach((e) => {
       RD.near = e.isIntersecting; clearTimeout(offT);
@@ -596,7 +619,7 @@
   /* ---------- in-page links: dip to black, jump, return ---------- */
   const veil = $("#veil");
   const byHash = (h) => { const id = decodeURIComponent((h || "").replace(/^#/, "")); return id ? document.getElementById(id) : null; };
-  const goTo = (tgt) => { wake(); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 + KO : ntSec && tgt === ntSec ? 0.58 : 0);
+  const goTo = (tgt) => { wake(tgt); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 + KO : ntSec && tgt === ntSec ? 0.58 : 0);
     if (nm) {   /* phones: land exactly on the chapter's name, and stay on it while photos above finish loading and shift the page (until the first touch) */
       const end = performance.now() + 1100; frame.hold = true; snap = true;
       const stop = () => { if (!frame.hold) return; frame.hold = false; removeEventListener("touchstart", stop); removeEventListener("wheel", stop); };
@@ -612,7 +635,9 @@
   });
   /* arriving with a #section in the address (e.g. "← Index" from the Full Gallery): land on it once the layout is measured */
   const landing = byHash(location.hash);
-  if (!landing) scrollTo(0, 0);
+  if (resume && resume.w !== innerWidth) resume = null;
+  if (!landing) scrollTo({ top: resume ? resume.y : 0, behavior: "instant" });
+  if (resume) addEventListener("load", () => { if (Math.abs(scrollY - resume.y) > 40 && scrollY < 10) scrollTo({ top: resume.y, behavior: "instant" }); }, { once: true });
   if (landing) addEventListener("load", () => setTimeout(() => goTo(landing), 60), { once: true });
 
   /* ---------- jump to a photo inside a pinned layout ---------- */
@@ -638,14 +663,15 @@
   const root = document.documentElement;
 
   /* ---------- phones: scrolling is the browser's own, start to finish. No snap points, no script that moves the page. ----------
-     Moving parts get their own graphics layer, but only in the sections on screen, so memory stays low. */
-  if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("gpu", e.isIntersecting)), { rootMargin: "30% 0px" }); [hero, zoom, ntSec, rdS, ctS, $("#spectrum")].forEach((e) => e && io.observe(e)); }
+     Moving parts get their own graphics layer, but only in the sections on screen, so memory stays low; everything well off screen is let go completely (.far), because an iPhone closes a page that holds too much. */
+  if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => { e.target.classList.toggle("gpu", e.isIntersecting); e.target.classList.toggle("far", !e.isIntersecting); }), { rootMargin: "70% 0px" }); [hero, zoom, ntSec, rdS, eqS, ctS, $("#spectrum"), ...$$(".fl-i")].forEach((e) => e && io.observe(e)); }
 
   if (FLOW && !reduce && "IntersectionObserver" in window) { root.classList.add("flj"); const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -9% 0px" }); $$(".fl-i").forEach((el) => io.observe(el)); }
 
   /* ---------- intro ---------- */
   /* the loader plays on every fresh visit; coming back from the Full Gallery goes straight in */
   let back = false; try { const nav = performance.getEntriesByType("navigation")[0]; back = !!document.referrer && new URL(document.referrer).origin === location.origin && nav && nav.type !== "reload"; } catch (e) {}
+  if (resume) back = true;
   if (reduce || back) { if (back) { const it = $("#intro"); if (it) it.style.display = "none"; } document.body.classList.add("ready"); }
   else {
     if (scrollY < 10 && !landing) root.classList.add("lock");

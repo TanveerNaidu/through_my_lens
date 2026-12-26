@@ -267,7 +267,8 @@
 .lt-glow{position:absolute;left:50%;top:46%;width:min(120svh,130vw);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);opacity:0;background:radial-gradient(closest-side,var(--now,#d08043),transparent);will-change:opacity}
 .lt-i{position:absolute;left:0;top:0;width:96px;height:96px;padding:4px;background:var(--mat-c);transition:background-color .6s;overflow:hidden;opacity:0;will-change:transform;transform-origin:50% 50%}
 .lt-i img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}
-.lt-i.dev img{opacity:1}
+.lt-s{display:block;width:100%;height:100%;opacity:0;transition:opacity .7s;background-size:700% 600%}
+.lt-i.dev :is(img,.lt-s){opacity:1}
 .lt[data-m="0"] .lt-i,.lt:not([data-m]) .lt-i{background:var(--c)}
 .lt-ring{position:absolute;opacity:0;pointer-events:none;overflow:visible;will-change:transform,opacity}
 .lt-pal{position:absolute;left:0;top:0;display:flex;height:12px;opacity:0;pointer-events:none;will-change:opacity}
@@ -362,8 +363,8 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .zm-pin,.rd-pin{height:100vh;height:100lvh}
 .rd-copy{margin-bottom:calc(100lvh - 100svh)}
 /* graphics layers, only for what moves and only while it is on screen */
-.gpu :is(.hero-bg,.hero-word,.fp,.zm-win>img,.zm-next>img,.nt-w,.nt-word span,.nt-shade,.rd-in,.rd-big span,.fin-plane,.mq,.lt-i,.lt-ring,.lt-glow,.lt-mid),
-[data-on="1"] :is(.jo-w,.jo-w>img,.jo-dusk,.jo-cloud,.cp-m,.cp-m>img,.cp-glow,.hy-sky,.hy-shade,.hy-land,.hy-cold,.hy-frost,.hy-white,.ka-in,.ka-day,.ka-veil,.ka-c,.sn){will-change:transform,opacity!important}
+.gpu :is(.hero-bg,.hero-word,.fp,.zm-win>img,.zm-next>img,.nt-w,.nt-word span,.nt-shade,.rd-in,.rd-big span,.lt-i,.lt-ring,.lt-glow,.lt-mid),
+[data-on="1"] :is(.jo-w,.jo-w img,.jo-dusk,.jo-cloud,.cp-m,.cp-m>img,.cp-glow,.hy-sky,.hy-shade,.hy-land,.hy-cold,.hy-frost,.hy-white,.ka-in,.ka-day,.ka-veil,.ka-c,.sn){will-change:transform,opacity!important}
 }
 @media (max-width:860px){
 .jo-w{--w:max(100vw,149.96lvh);top:calc((100lvh - var(--w)*.666875)/2)}
@@ -375,3 +376,30 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .jo-head.ch-head{height:263svh}.cp-head.ch-head{height:204svh}.ch-hj .hy-head.ch-head{height:216svh}.ka-head.ch-head{height:292svh}.nt-head.ch-head{height:188svh}
 .cp-m::after{top:80%;background:linear-gradient(to bottom,rgba(10,21,24,0),#0a1518 13vw)}
 }
+
+/* ---------- phones: memory. An iPhone keeps a full-size bitmap for every moving layer and closes the page when they add up ---------- */
+@media (max-width:860px){
+/* well off screen: draw nothing, hold nothing. The space each part takes up never changes, so the page cannot shift */
+.far :is(.hero-pin,.hero-pin *,.zm-pin,.zm-pin *,.nt,.nt *,.rd-pin,.rd-pin *,.eq-media,.eq-media *,.lt-pin,.lt-pin *,.fin-wall *),.fl-i.far .print,.fl-i.far .print *{visibility:hidden!important}
+/* soft gradients need no detail: drawn at a quarter of the size and stretched, they take a sixteenth of the memory */
+:is(.hy,.nt) :is(.hy-sky,.hy-shade,.jo-dusk,.cp-glow,.hy-cold,.ka-veil,.nt-shade){right:auto;bottom:auto;width:25.3%;height:25.3%;scale:4;transform-origin:0 0}
+.sn i{--t:190px;left:-6%;width:56.5%;top:calc(var(--t)*-4);height:calc(50% + var(--t)*2);scale:2;transform-origin:0 0}
+.sn2 i{--t:280px;background-position:85px 45px}
+.sn3 i{--t:380px}
+/* the closing wall is drawn at 60% and scaled up as it leans */
+.fin-plane{left:calc(50% - 66vw);right:auto;width:132vw;margin-top:-31.2svh}
+.fin-plane .mq{padding-bottom:1svh}
+.fin-plane .mq-track{--ph:calc(19.5svh - 6px);--mat:3px}
+.fin-plane .mq .print{margin-right:1svh}
+[data-split] .li{filter:none;will-change:auto!important}
+}
+@media (max-width:860px) and (orientation:portrait){.hero-bg img{filter:none}.hero-bg::before{display:none}}   /* hero-m.webp already has the grey and the tint in it */
+@media (max-width:860px){
+/* live filters and blends each need extra full-screen buffers: phones do without */
+.ready .fp .print img,.neg .ch-strip.dev .sp-t img{animation:none}.neg .ch-strip:not(.dev) .sp-t img{filter:none}
+.eq video{filter:none}
+.rd-big,.zm-t,.rd-sweep,.rd-flash{mix-blend-mode:normal}
+}
+@media (max-width:860px) and (orientation:portrait){.jo-w{width:calc(var(--w)*.44)}.ka-w:not(.ka-day){left:calc(50% - var(--w)*.25);width:calc(var(--w)*.5)}}
+/* after a phone has run short of memory once (see the top of trial4.js) */
+.lite .fin-wall{perspective:none}.lite .mq-track,.lite .tm-track{animation:none!important}.lite .sn{display:none}

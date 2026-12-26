@@ -96,7 +96,9 @@
     var glow = el("div", "lt-glow"), NS = "http://www.w3.org/2000/svg", map = document.createElementNS(NS, "svg"), mapR = document.createElementNS(NS, "svg"), ax = el("div", "lt-ax", "<u></u><i></i><span>Shadows</span><span>Highlights</span>"), needle = $("i", ax);
     map.setAttribute("class", "lt-map"); mapR.setAttribute("class", "lt-map"); var ring = document.createElementNS(NS, "svg"), pal = el("div", "lt-pal", "<i></i><i></i><i></i><i></i><i></i>"), bars = $$("i", pal), pop = null; ring.setAttribute("class", "lt-ring");
     [glow, map, mapR, ring, ax, pal].forEach(function (e) { e.setAttribute("aria-hidden", "true"); pin.appendChild(e); });
-    var tiles = ALL.map(function (p) { var b = el("button", "lt-i"); b.type = "button"; b.tabIndex = -1; b.dataset.gi = p.gi; b.setAttribute("aria-label", "Open photo: " + p.t); b.style.setProperty("--c", info(p)[0]); b.innerHTML = '<img alt="" decoding="async" draggable="false" />'; pin.appendChild(b); return b; });
+    var small = phone.matches, KEYS = Object.keys(LIGHT);
+    var tiles = ALL.map(function (p) { var b = el("button", "lt-i"); b.type = "button"; b.tabIndex = -1; b.dataset.gi = p.gi; b.setAttribute("aria-label", "Open photo: " + p.t); b.style.setProperty("--c", info(p)[0]); var si = small ? KEYS.indexOf(T.bs(p.src)) : -1;   /* phones: all the small prints are one picture (lt-prints.webp, 7 across, same order as LIGHT); a photo that isn't on it uses its own */
+      b.innerHTML = si < 0 ? '<img alt="" decoding="async" draggable="false" />' : '<i class="lt-s" style="background-position:' + (si % 7) / 6 * 100 + "% " + Math.floor(si / 7) / 5 * 100 + '%"></i>'; pin.appendChild(b); return b; });
     var mid = el("button", "print lt-mid", '<img alt="" decoding="async" draggable="false" class="ld" />'), im = $("img", mid); mid.type = "button"; pin.appendChild(mid);
     var pls = on.concat(off).map(function (k) { var ph = of(k), d = el("div", "lt-pl", "<b></b><span></span>"); d.firstChild.textContent = ph[0].ch; if (!GEO[k]) d.classList.add("nofix"); d.lastChild.textContent = GEO[k] ? GEO[k][2] : ph.length + " frames"; d.dataset.k = k; d.setAttribute("aria-hidden", "true"); pin.appendChild(d); return d; });
     pin.appendChild($(".lt-foot", pin));
@@ -207,7 +209,7 @@
     mid.addEventListener("blur", function () { hov = -1; req(); });
     new ResizeObserver(size).observe(pin);
     /* nothing downloads until the section is close */
-    var near = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; near.disconnect(); tiles.forEach(function (b, g) { var i2 = b.firstChild; i2.src = thumb(ALL[g]); if (i2.decode) i2.decode().catch(function () {}); }); }, { rootMargin: "160% 0px" }); near.observe(sec);
+    var near = new IntersectionObserver(function (es) { if (!es[0].isIntersecting) return; near.disconnect(); tiles.forEach(function (b, g) { var i2 = b.firstChild; if (i2.tagName !== "IMG") { i2.style.backgroundImage = "url(lt-prints.webp)"; return; } i2.src = thumb(ALL[g]); if (i2.decode) i2.decode().catch(function () {}); }); }, { rootMargin: "160% 0px" }); near.observe(sec);
     new IntersectionObserver(function (es) { seen = es[0].isIntersecting; if (seen) { RR = null; last = performance.now(); req(); } }, { rootMargin: "10% 0px" }).observe(sec);
   })();
 
