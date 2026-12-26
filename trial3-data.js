@@ -48,7 +48,7 @@ window.T3_CHAPTERS = [
       { src: "ind-pigeons.jpg", t: "The Keeper", exif: "202mm · f/5.6 · 1/800s · ISO400", alt: "Man feeding pigeons",
         story: "Every morning he feeds them. A long lens so I wouldn't break the ritual — just him, the birds, and the quiet between them." }
     ] },
-  { id: "nature", name: "Nature", place: "Wherever it's quiet", layout: "stories",
+  { id: "nature", name: "The Wild", place: "Wherever it's quiet", layout: "stories",
     intro: "Quiet places, long lenses, patient mornings.",
     photos: [
       { src: "nat-mist.jpg", t: "Mist", exif: "202mm · f/5.6 · 1/400s · ISO400", alt: "Misty treeline",

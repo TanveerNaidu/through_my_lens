@@ -12,7 +12,8 @@
   const AR = { "kas-road-1200.jpg": .75, "ind-gate-1200.jpg": .667, "mc-gwagon-1200.jpg": .667, "mc-heli-1200.jpg": .667, "mc-tracker-1200.jpg": .667, "mo-ship-1400.jpg": .667, "nat-sunset-1400.jpg": .666, "sa-sandton.jpg": .659, "sa-glass.jpg": .667, "sa-madiba.jpg": .667, "ind-charminar.jpg": .667, "nat-mist.jpg": .667, "nat-terraces.jpg": .667, "nat-dragonfly.jpg": .727, "str-gridlock.jpg": .667, "str-911.jpg": .667, "str-sunday.jpg": .667, "work-seagull.jpg": .61, "work-sunset.jpg": .667, "work-plane.jpg": .567, "work-excavator.jpg": .667, "work-plant.jpg": .667 };
   const bs = (s) => s.replace(/^t4img\//, "");
   const ALL = [];
-  CH.forEach((c) => c.photos.forEach((p) => { p.ch = c.name; p.gi = ALL.length; ALL.push(p); }));
+  CH.forEach((c) => c.photos.forEach((p) => { p.ch = c.name; p.chId = c.id; p.gi = ALL.length; ALL.push(p); }));
+  { const i = CH.findIndex((c) => c.id === "moments"); if (i >= 0) CH.splice(i, 1)[0].photos.forEach((p) => { p.ch = "Single frames"; }); }   /* not a page of its own any more: these photos live in the colour section, the closing wall and the Full Gallery */
   const LAYOUT = { johannesburg: "column", capetown: "wall", india: "depth", nature: "stack", street: "street", moments: "mosaic", kashmir: "duo" }, CYCLE = ["column", "wall", "depth", "stack", "split", "mosaic"], ROWS = { capetown: 1 };
   const ease = (t) => 1 - Math.pow(1 - t, 3), eio = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const zoom = $("#zoom");
@@ -23,27 +24,53 @@
   const capHTML = `<div class="cap"><p class="cap-k"></p><h3 class="cap-t"></h3><p class="cap-s"></p><p class="cap-x"></p></div>`;
 
   /* ---------- render ---------- */
-  $("#ixList").innerHTML = CH.map((c, i) => `<li style="--i:${i}"><a href="#${c.id}" data-i="${i}">${esc(c.name)}<span class="ix-meta">${esc(c.place)}</span></a></li>`).join("");
+  /* Johannesburg, Cape Town and Hyderabad share one pinned scene when they follow each other */
+  const JOIN = !!(zoom && CH[2] && CH[0].photos[0].src === "sa-tower.jpg" && CH[1].id === "capetown" && CH[2].id === "india");
+  const JK = JOIN && !!CH[3] && CH[3].id === "kashmir" && CH[3].photos[0].src === "kas-peaks.jpg";   /* ...and Kashmir joins on: the camera climbs out of Hyderabad through the cloud */
+  const kaScene = (c) => { const im = (k, x) => `<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /></div>`; };
+  const hyScene = (c) => `<div class="hy" id="hy" aria-hidden="true"><div class="hy-sky" id="hyK"></div><div class="hy-clip"><div class="hy-word" id="hyW">${[...c.name].map((l, i) => `<span style="--k:${i};--o:${(i * 5) % 9};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="hy-land" id="hyL">${JOIN ? `<img class="hy-tail" src="hyd-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}<img src="hyd-skyline.webp" srcset="hyd-skyline-sm.webp 1000w, hyd-skyline.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" /></div><div class="hy-foot" id="hyG"></div><div class="hy-shade" id="hyS"></div></div>`;
+  $("#ixList").innerHTML = CH.map((c, i) => `<li style="--i:${i};--c:var(--lt-${c.id})"><a href="#${c.id}" data-i="${i}">${esc(c.name)}<span class="ix-meta">${esc(c.place)}</span></a></li>`).join("");
   $("#ixA").innerHTML = CH.map((c, i) => deco(c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
   $("#ixB").innerHTML = CH.map((c, i) => deco(c.photos[1] || c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
   $("#chapters").innerHTML = CH.map((c, ci) => {
     const ly = LAYOUT[c.id] || CYCLE[ci % CYCLE.length], n = c.photos.length, P = c.photos; let body, wrap = "pin";
     if (ly === "street") return `<div id="rideSlot"></div>`;   /* Machines lives inside the ride section: "Getting there" first, then the machines over the videos */
-    if (ly === "stack") body = `<div class="st-word" aria-hidden="true"><span>${esc(P[0].t)}</span></div><div class="st-pile">${P.map(btn).join("")}</div>${capHTML}`;
+    if (ly === "stack") body = `<div class="st-word" aria-hidden="true"><span>${esc(P[0].t)}</span></div><div class="st-pile">${P.map(btn).join("")}</div>${c.id === "nature" ? `<i class="nt-fog" aria-hidden="true"></i>` : ""}${capHTML}`;
     else if (ly === "wall") {
       const rows = n >= 4 && ROWS[c.id] !== 1 ? [P.filter((_, i) => i % 2 === 0), P.filter((_, i) => i % 2 === 1)] : [P];
       body = `<div class="wl-bg" aria-hidden="true"><div class="wl-ghost">${esc(c.name)}</div></div>` + rows.map((r, ri) => `<div class="wl-row${rows.length === 1 ? " solo" : ri ? " r2" : ""}">${r.map((p) => `<figure class="wl-item">${btn(p)}<figcaption><b>${esc(p.t)}</b><span>${esc(p.exif)}</span></figcaption></figure>`).join("")}</div>`).join("");
-    } else if (ly === "depth") body = `<div class="dp-word" data-fit="100" aria-hidden="true"><span>${esc(c.name)}</span></div><div class="dp-world">${P.map(btn).join("")}</div>${capHTML}`;
+    } else if (ly === "depth") body = `${c.id === "india" ? "" : `<div class="dp-word" data-fit="100" aria-hidden="true"><span>${esc(c.name)}</span></div>`}<div class="dp-world">${P.map(btn).join("")}</div>${capHTML}`;
     else if (ly === "duo") body = `<div class="du-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>${P.slice(1).map((p) => `<div class="du-pr">${btn(p)}</div>`).join("")}<div class="cap cap-du"><p class="cap-k"></p><h3 class="cap-t"></h3><p class="cap-s"></p><p class="cap-x"></p><div class="du-num" aria-hidden="true"></div><div class="du-ticks" aria-hidden="true">${P.map(() => "<i><b></b></i>").join("")}</div></div>`;
     else if (ly === "column") body = `<div class="cl-col">${P.map((p) => `<div class="cl-it">${btn(p)}</div>`).join("")}</div>${capHTML}`;
     else if (ly === "split") body = `<div class="sl-media">${P.map((p, i) => `<button type="button" class="sl-img" data-gi="${p.gi}" aria-label="Open photo: ${esc(p.t)}" style="z-index:${i + 1}">${img(p)}</button>`).join("")}</div><div class="sl-side"><ol class="sl-list" aria-label="${esc(c.name)} photos">${P.map((p, i) => `<li><button type="button" data-go="${i}">${esc(p.t)}</button></li>`).join("")}</ol>${capHTML}</div>`;
     else { wrap = "ms-wrap"; const cols = [[], [], []]; P.forEach((p, i) => cols[i % 3].push(p)); body = `<div class="ms-ghost" aria-hidden="true"><div data-fit="100"><span>${esc(c.name)}</span></div></div><div class="ms-grid">${cols.map((col) => `<div class="ms-col">${col.map((p) => `<figure class="ms-item">${btn(p)}<figcaption><b>${esc(p.t)}</b><span>${esc(p.exif)}</span></figcaption></figure>`).join("")}</div>`).join("")}</div>`; }
     const lead = ci === 0 && zoom;
     const head = lead ? "" : `<header class="ch-head">${c.id === "moments" ? "" : `<div class="ch-strip" aria-hidden="true"><div class="cs-in">${strip(c)}</div></div>`}<h2 class="ch-name" data-fit="100"><span>${esc(c.name)}</span></h2><div class="ch-meta" data-rv=""><p>${esc(c.place)} · ${n} frames</p><p class="ch-intro">${esc(c.intro)}</p></div></header>`;
+    /* Nature: the chapter plays over one tall film of fog pouring off a ridge. Its name rises behind the mountains, then the view sinks through the fog as the photos turn. */
+    if (c.id === "nature") {
+      const nh = `<div class="nt" id="nt" aria-hidden="true"><div class="nt-w" id="ntW"><video id="ntV" muted loop playsinline preload="none" poster="nature-poster.webp" data-src="nature.mp4" data-src-p="nature-p.mp4"></video><div class="nt-word"><span id="ntN">${esc(c.name)}</span></div><img class="nt-ridge" src="nature-ridge.webp" alt="" decoding="async" /></div><div class="nt-shade" id="ntS"></div></div><header class="ch-head nt-head"><div class="ch-strip" aria-hidden="true"><div class="cs-in">${strip(c)}</div></div><h2 class="vh">${esc(c.name)}</h2><p class="nt-meta">${esc(c.place)} · ${n} frames</p></header>`;
+      return `<section class="ch ch-nt" id="${c.id}" data-screen-label="${esc(c.name)}">${nh}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>`;
+    }
+    /* Hyderabad: opens on the skyline at dusk. The name appears in the sky, drops letter by letter behind the domes, and then the photos fly in over the city. */
+    if (c.id === "india") { const joined = JOIN && ci === 2;
+      const hh = `${joined ? "" : hyScene(c)}<header class="ch-head hy-head">${joined ? "" : `<div class="ch-strip" aria-hidden="true"><div class="cs-in">${strip(c)}</div></div>`}<h2 class="vh">${esc(c.name)}</h2><p class="hy-meta">${esc(c.place)} · ${n} frames</p></header>`;
+      return `<section class="ch ch-hy${joined ? " ch-hj" : ""}" id="${c.id}" data-screen-label="${esc(c.name)}">${hh}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${joined && !JK ? "</div>" : ""}`;
+    }
+    /* Johannesburg: picks up exactly where the zoom ends (The Tower, full screen). The camera tilts up into the clouds, the name appears, the city rises back and the letters drop behind it. */
+    if (lead && P[0].src === "sa-tower.jpg") {
+      const ss = (k) => `src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 150vh)" alt="" loading="lazy" decoding="async"`, n2 = c.name.length;
+      const cc = CH[1] && CH[1].id === "capetown" ? CH[1] : null, hc = JOIN ? CH[2] : null;   /* Cape Town plays on the same pinned scene: the skyline sinks, Table Mountain rises under the same storm */
+      const jh = `<div class="hy jo" id="jo" aria-hidden="true"><div class="jo-w jo-sky" id="joK"><img id="joA" ${ss("jhb-sky")} /><img id="joL" ${ss("ct-sky")} />${cc ? `<img id="joMo" ${ss("ct-morning")} />` : ""}<img id="joN" ${ss("jhb-sky-dusk")} /></div><div class="jo-dusk" id="joD"></div>${cc ? `<div class="cp-glow" id="ctG"></div>` : ""}${hc ? `<div class="hy-sky" id="joH"></div>` : ""}<div class="hy-clip"><div class="hy-word jo-word" id="joW">${[...c.name].map((l, i) => `<span style="--i:${i};--o:${(i * 5) % n2};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>${cc ? `<div class="hy-word cp-word" id="ctW">${[...cc.name].map((l, i) => l === " " ? `<i></i>` : `<span style="--o:${i};--t:${[5, -4, 7, -5, 0, -6, 4, -7, 5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div>` : ""}</div><div class="jo-cloud" id="joV"><img src="jhb-cloud.webp" alt="" loading="lazy" decoding="async" /></div>${cc ? `<div class="cp-m" id="ctT"><img id="ctN" src="ct-table.webp" srcset="ct-table-sm.webp 1000w, ct-table.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img id="ctD" src="ct-day.webp" srcset="ct-day-sm.webp 1000w, ct-day.webp 1566w" sizes="(max-width:860px) 240vw, max(104vw, 176vh)" alt="" loading="lazy" decoding="async" /><img class="cp-l" src="ct-lights.webp" alt="" loading="lazy" decoding="async" />${hc ? `<img class="cp-tail" src="ct-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}</div>` : ""}<div class="jo-w jo-city" id="joC"><img ${ss("jhb-city-dusk")} /><img id="joB" ${ss("jhb-city")} /></div><div class="hy-shade" id="joS"></div></div>${hc ? hyScene(hc) : ""}${JK ? kaScene(CH[3]) : ""}`, jo2 = `<header class="ch-head hy-head jo-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="joM">${esc(c.place)} · ${n} frames</p></header>`;
+      return `<div class="jc">${jh}<section class="ch ch-lead ch-hy ch-jo" id="${c.id}" data-screen-label="${esc(c.name)}" data-pre="zoom">${jo2}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${cc ? "" : "</div>"}`;
+    }
+    if (JK && ci === 3) return `<section class="ch ch-ka" id="${c.id}" data-screen-label="${esc(c.name)}"><header class="ch-head hy-head ka-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="kaM">${esc(c.place)} · ${n} frames</p></header><div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section></div>`;
+    if (c.id === "capetown" && ci === 1 && zoom && CH[0].photos[0].src === "sa-tower.jpg") return `<section class="ch ch-ct" id="${c.id}" data-screen-label="${esc(c.name)}"><header class="ch-head hy-head cp-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="ctM">${esc(c.place)} · ${n} frames</p></header><div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${JOIN ? "" : "</div>"}`;
     return `<section class="ch${lead ? " ch-lead" : ""}" id="${c.id}" data-screen-label="${esc(c.name)}"${lead ? ' data-pre="zoom"' : ""}>${head}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>`;
   }).join("");
   { const slot = $("#rideSlot"), ride = $("#ride"); if (slot && ride) slot.replaceWith(ride); }
-  if (zoom && CH[0]) { const c = CH[0], p = c.photos[0]; $(".zm-pin", zoom).insertAdjacentHTML("beforeend", `<div class="zm-field" id="zmField" aria-hidden="true"><div class="zm-next" id="zmNext"><img src="${p.src}" alt="" decoding="async" /></div><p class="zm-lbl" id="zmLbl"><span>${esc(c.name)}</span></p></div><div class="zm-head" id="zmHead"><h2 class="zm-name" data-fit="100"><span>${esc(c.name)}</span></h2><div class="ch-meta"><p>${esc(c.place)} · ${c.photos.length} frames</p><p class="ch-intro">${esc(c.intro)}</p></div></div>`); }
+  if (zoom && CH[0]) { const c = CH[0], p = c.photos[0], mm = (x) => +((x && x.exif || "").match(/(\d+)\s*mm/) || [])[1], f0 = mm(ALL.find((q) => q.src === "ct-aerial.jpg")), f1 = mm(p), LENS = f0 && f1 && f1 > f0 ? [f0, f1, p.exif.split("·").slice(1).map((x) => x.trim()).join(" · ")] : null;   /* the real focal lengths of the aerial just seen and of this photo */
+    if (LENS) { zoom.dataset.f0 = f0; zoom.dataset.f1 = f1; }
+    $(".zm-pin", zoom).insertAdjacentHTML("beforeend", `<div class="zm-field" id="zmField" aria-hidden="true"><div class="zm-next" id="zmNext"><img src="${p.src}" alt="" decoding="async" /></div>${LENS ? `<div class="zm-af" id="zmAf"><i></i><i></i><i></i><i></i></div>` : ""}<div class="zm-lbl" id="zmLbl"><div>${LENS ? `<p class="zm-mm"><b id="zmMm">${LENS[0]}</b><small>mm</small></p><p class="zm-x">${esc(LENS[2])}</p>` : ""}</div></div></div>${$("#jo") ? "" : `<div class="zm-head" id="zmHead"><h2 class="zm-name" data-fit="100"><span>${esc(c.name)}</span></h2><div class="ch-meta"><p>${esc(c.place)} · ${c.photos.length} frames</p><p class="ch-intro">${esc(c.intro)}</p></div></div>`}`); }
   const bySrc = (s) => ALL.find((p) => bs(p.src) === s);
   /* About: a full bento of photos, numbers and places */
   const p2 = (n) => String(n).padStart(2, "0");
@@ -63,13 +90,11 @@
     `<a class="ab-card b-ig" data-rv="" href="https://instagram.com/tanveer_ttn"><span class="mono">Follow along</span><b>@tanveer_ttn</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></a>`
   ].join("");
   const names = CH.map((c) => `<span>${esc(c.name)}</span>`).join(""); $("#tm").innerHTML = names + names + names + names;
-  const third = (k) => ALL.filter((_, i) => i % 3 === k), floorRow = (l) => { let hh = []; while (hh.length < 14) hh = hh.concat(l); return [...hh, ...hh].map((p) => `<img src="${p.src}" alt="" loading="lazy" decoding="async" />`).join(""); };
   const PHONE = matchMedia("(max-width: 860px)").matches;   /* phones: fewer moving image rows = far less memory, no tab reloads */
-  [0, 1, 2].forEach((k) => { if (PHONE && k === 2) return; $("#row" + (k + 1)).innerHTML = floorRow(third(k)); });
   const mqRow = (list) => { let h = list.slice(); while (h.length && h.length < 10) h = h.concat(list); return [...h, ...h].map((p) => deco(p)).join(""); };
-  /* three rows of prints above "Let's make something", each a different third of the photos, alternating direction and speed */
-  const mqs = [ALL.filter((_, i) => i % 3 === 0), ALL.filter((_, i) => i % 3 === 1).reverse(), ALL.filter((_, i) => i % 3 === 2)];
-  mqs.forEach((list, k) => { const el = $("#mq" + (k + 1)); if (!el) return; if (PHONE && k > 0) { el.parentElement.style.display = "none"; return; } el.innerHTML = mqRow(list); el.style.setProperty("--dur", Math.max(10, list.length) * [9, 10, 8][k] + "s"); });
+  /* closing wall: rows of moving prints, each a different share of the photos, alternating direction and speed (three rows on phones, four on computers) */
+  const MQ = PHONE ? 3 : 4, mqs = Array.from({ length: MQ }, (_, k) => ALL.filter((_, i) => i % MQ === k));
+  [0, 1, 2, 3].forEach((k) => { const el = $("#mq" + (k + 1)), list = mqs[k]; if (!el) return; if (!list) { el.parentElement.style.display = "none"; return; } if (PHONE) list.splice(11); el.innerHTML = mqRow(list); el.style.setProperty("--dur", Math.max(10, list.length) * [8, 9.5, 8.8, 10][k] + "s"); });
 
   /* hero field: one print per chapter in turn, scattered in depth */
   const mobQ = matchMedia("(max-width: 860px)");
@@ -93,10 +118,12 @@
   /* ---------- sharp, light images: Lanczos-resized WebP variants, picked per screen size and pixel density ---------- */
   const VAR = { "mo-ship-1400.jpg": "mo-ship", "nat-sunset-1400.jpg": "nat-sunset", "kas-summit.jpg": "kas-summit", "ind-gate-1200.jpg": "ind-gate", "kas-road-1200.jpg": "kas-road", "mc-gwagon-1200.jpg": "mc-gwagon", "mc-heli-1200.jpg": "mc-heli", "mc-tracker-1200.jpg": "mc-tracker" }, VW = { "mo-ship": [800, 1400, 2000], "nat-sunset": [800, 1400, 2000], "kas-summit": [1000, 1800, 2800], "ind-gate": [800, 1200, 1717], "kas-road": [800, 1200, 1800], "mc-gwagon": [800, 1200, 1685], "mc-heli": [800, 1200, 1717], "mc-tracker": [800, 1200, 1717] };
   const ssOf = (s) => { const k = VAR[bs(s)]; return k ? VW[k].map((w) => `${k}-${w}.webp ${w}w`).join(", ") : (window.TML_SS ? TML_SS(s) : ""); };
-  const sizesOf = (im) => im.closest(".vs-s,.du-bg,.zm-win,.zm-next,.hero-bg") ? "100vw" : im.closest(".ch-strip,.mq,.ct-row,.sa-th,.sd-line") ? "(max-width:860px) 150px, 16vw" : im.closest(".ab-in,.sa-prev,.fp,.ix-side") ? "(max-width:860px) 36vw, 22vw" : "(max-width:860px) 62vw, 50vw";
+  const sizesOf = (im) => im.closest(".vs-s,.du-bg,.ka-day,.zm-win,.zm-next,.hero-bg") ? "100vw" : im.closest(".ch-strip,.sa-th,.sd-line") ? "(max-width:860px) 150px, 16vw" : im.closest(".fin-wall") ? "(max-width:860px) 46vw, 26vw" : im.closest(".ab-in,.sa-prev,.fp,.ix-side") ? "(max-width:860px) 36vw, 22vw" : "(max-width:860px) 62vw, 50vw";
   const applySS = (root) => $$("img", root).forEach((im) => { if (im.srcset) return; const v = ssOf(im.getAttribute("src") || ""); if (v) { im.sizes = sizesOf(im); im.srcset = v; } });
   applySS(document);
   /* ---------- images: fade in, learn real ratio ---------- */
+  const FIN = { p: 0, m: null, on: null };
+  let hyF = false, hyA = 0, hyB = 0, joF = 0, joU = 0, joX = 0, hyX = 0, hyD = 0, joH = 0, ctH = 0, ctY = 0, joY0 = 0, ntH = 0;   /* height of the Nature film, re-read after every layout change */
   let mT; const remeasure = () => { clearTimeout(mT); mT = setTimeout(measure, 120); };
   const loaded = (im) => { im.classList.add("ld"); const pr = im.closest(".print"); if (!pr || !im.naturalWidth || pr.closest(".in-pile")) return; const ar = im.naturalWidth / im.naturalHeight; if (Math.abs(ar - (parseFloat(pr.style.getPropertyValue("--ar")) || 1.5)) > 0.02) { pr.style.setProperty("--ar", ar.toFixed(3)); remeasure(); } };
   $$("main img").forEach((im) => { if (im.complete && im.naturalWidth) loaded(im); else { im.addEventListener("load", () => loaded(im), { once: true }); im.addEventListener("error", () => im.classList.add("ld"), { once: true }); } });
@@ -120,7 +147,7 @@
   }
   let ST = null;
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
-  const _m = measure; measure = function () { _m(); measureStreet(); if (typeof frame === "function") frame.dirty = true; };
+  const _m = measure; measure = function () { _m(); measureStreet(); ntH = 0; hyF = false; joF = 0; FIN.m = null; if (typeof frame === "function") frame.dirty = true; };
   let lastW = innerWidth;
   measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
@@ -139,9 +166,20 @@
 
   /* ---------- one loop drives everything ---------- */
   const CSS_SCROLL = !!(window.CSS && CSS.supports && CSS.supports("animation-timeline: view()"));
-  const strips = $$(".cs-in"), zF = $("#zmField"), zN = $("#zmNext"), zL = $("#zmLbl"), zH = $("#zmHead"), zWin = $("#zoomImg"), zA = $("#zmA"), zB = $("#zmB"), eqS = $(".eq"), ctS = $("#contact"), plane = $("#ctPlane"), heroBg = $("#heroBg");
+  const strips = $$(".cs-in"), zF = $("#zmField"), zN = $("#zmNext"), zL = $("#zmLbl"), zH = $("#zmHead"), zMm = $("#zmMm"), zAf = $("#zmAf"), zCn = $$("i", zAf || document.createElement("i")), zF0 = +zoom?.dataset.f0, zF1 = +zoom?.dataset.f1, zWin = $("#zoomImg"), zA = $("#zmA"), zB = $("#zmB"), eqS = $(".eq"), ctS = $("#contact"),  heroBg = $("#heroBg");
   const hero = $("#hero"), word = $("#heroWord"), copy = $("#heroCopy"), cue = $("#heroCue"), progEl = $("#prog");
-  const root0x = document.documentElement;
+  /* headings that lean with the scroll: only the ones on screen are touched, so the rest of the page is never restyled */
+  const skEls = $$(".ch-name,.sv-name,.ab-title,.eq-q,.ct-big,.zm-name,.ms-ghost [data-fit],.hero-copy h1");
+  { const io = new IntersectionObserver((es) => es.forEach((e) => { e.target._in = e.isIntersecting; }), { rootMargin: "20% 0px" }); skEls.forEach((el) => io.observe(el)); }
+  const finPl = $("#finPlane"), finRows = $$(".mq", finPl), finAf = $("#finAf"), finBr = $$("i", finAf), finPin = $("#finPin");
+  const finEnd = () => ctS.getBoundingClientRect().bottom + scrollY - innerHeight;
+  /* the moving rows only run while the closing screen is near; tabbing into it brings the finished layout up */
+  new IntersectionObserver((es) => es.forEach((e) => ctS.classList.toggle("run", e.isIntersecting)), { rootMargin: "60% 0px" }).observe(ctS);
+  ctS.addEventListener("focusin", (e) => { if (FIN.p < 0.95 && e.target.matches(":focus-visible")) scrollTo(0, finEnd()); });
+  const kaEl = $("#ka"), kaSec = kaEl && $(".ch-ka"), kaLy = kaSec && $(".ly", kaSec), kaI = $("#kaI"), kaD = $("#kaD"), kaV = $("#kaV"), kaA = $("#kaA"), kaB = $("#kaB"), kaM = $("#kaM"), kaCap = kaLy && $(".cap", kaLy), hyCap = $(".ch-hj .cap"), joMo = $("#joMo");
+  const hyEl = $("#hy"), hySec = hyEl && $(".ch-hy:not(.ch-jo)"), hyK = $("#hyK"), hyG = $("#hyG"), hyJ = !!$(".ch-hj"), hyLy = hySec && $(".ly", hySec), hyW = $("#hyW"), hyL = $("#hyL"), hyS = $("#hyS"), hyM = $(".ch-hy:not(.ch-jo) .hy-meta");
+  const joEl = $("#jo"), joSec = joEl && $(".ch-jo"), joLy = joSec && $(".ly", joSec), joW = $("#joW"), joK = $("#joK"), joC = $("#joC"), joB = $("#joB"), joD = $("#joD"), joS = $("#joS"), joM = $("#joM"), joN = $("#joN"), joA = $("#joA"), joL = $("#joL"), ctD = $("#ctD"), ctNi = $("#ctN"), joAm = $("#joH"), joV = $("#joV"), joCap = joLy && $(".cap", joLy), ctT = $("#ctT"), ctSc = ctT && $(".ch-ct"), ctLy = ctSc && $(".ly", ctSc), ctW = $("#ctW"), ctG = $("#ctG"), ctMt = $("#ctM");
+  const ntSec = $("#nt") && $("#nt").parentElement, ntLy = ntSec && $(".ly", ntSec), ntW = $("#ntW"), ntN = $("#ntN"), ntSh = $("#ntS"), ntM = $(".nt-meta");
   const rdS = $("#ride"), rdWin = $("#rdWin"), rdCopy = $("#rdCopy"), rdIn = $("#rdIn"), rdBig = $("#rdBig"), rdA = $("#rdA"), rdB = $("#rdB"), rdHud = $("#rdHud"), rdTc = $("#rdTc"), rdBar = $("#rdBar");
   const RD = { act: 0, near: false, playing: false, cutAt: 0, cutLen: 1800, ci: 0, t: 0, cut: null };
   let hs = 0, zs = 0, mx = 0, my = 0, pmx = 0, pmy = 0, snap = true, lastT = 0;
@@ -150,7 +188,7 @@
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
   /* every box is read once per frame, before anything is written, so the browser never has to lay out twice in one frame */
   const RC = new Map(), rect = (el) => { let r = RC.get(el); if (!r) { r = el.getBoundingClientRect(); RC.set(el, r); } return r; };
-  const readAll = () => { RC.clear(); [hero, zoom, eqS, ctS, rdS].forEach((e) => e && rect(e)); LYS.forEach((L) => rect(L.el)); if (!CSS_SCROLL) strips.forEach((s) => rect(s.parentElement));
+  const readAll = () => { RC.clear(); [hero, zoom, eqS, ctS, rdS, ntSec, ntLy, hySec, hyLy, joSec, joLy, ctSc, ctLy, kaSec, kaLy].forEach((e) => e && rect(e)); if (ntW && !ntH) ntH = ntW.offsetHeight; LYS.forEach((L) => rect(L.el)); if (!CSS_SCROLL) strips.forEach((s) => rect(s.parentElement));
     if (ST) { [ST.root, ST.sc, ST.sa].forEach((e) => e && rect(e)); ST.rows.forEach(rect); ST.mrows.forEach(rect); ST.prows.forEach(rect); } };
   const prog = (el, vh) => { const r = rect(el); return { p: clamp(-r.top / Math.max(1, r.height - vh)), vis: r.bottom > -vh * 0.3 && r.top < vh * 1.3 }; };
   function frame(t) {
@@ -163,7 +201,7 @@
     const vw = innerWidth, vh = VH(), k = reduce || snap || mob ? 1 : 1 - Math.exp(-dt * 6.5), T = reduce || mob ? 0 : t / 1000;
     progEl.style.transform = `scaleX(${clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4)})`;
     pmx += (mx - pmx) * 0.06; pmy += (my - pmy) * 0.06;
-    if (!reduce && !mob) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; root0x.style.setProperty("--sk", clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(3) + "deg"); root0x.style.setProperty("--tx", (pmx * 6).toFixed(2) + "px"); }
+    if (!reduce && !mob) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; const sk = clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(2) + "deg", tx = (pmx * 6).toFixed(1) + "px"; if (sk !== frame.sk || tx !== frame.tx) { frame.sk = sk; frame.tx = tx; skEls.forEach((el) => { if (el._in) { el.style.setProperty("--sk", sk); el.style.setProperty("--tx", tx); } }); } }
     const h = prog(hero, vh); hs += (h.p - hs) * k;
     if (h.vis) {
       const zo = mob ? clamp(hs / 0.5) * 1550 : ease(clamp(hs / 0.7)) * 2100   /* phones: photos fly past at an even pace, no empty stretch before the index */, ie = eio(clamp((hs - (mob ? 0.46 : 0.58)) / 0.3));
@@ -227,17 +265,101 @@
       zWin.firstElementChild.style.transform = `scale(${(1.1 - e * 0.1 + clamp((p - 0.26) / 0.2) * 0.04).toFixed(4)})`;
       zA.style.transform = `translate3d(${(-e * 18).toFixed(2)}vw,0,0)`; zB.style.transform = `translate3d(${(e * 18).toFixed(2)}vw,0,0)`; zA.parentElement.style.opacity = clamp(1 - (e - 0.35) / 0.3).toFixed(3);
       if (zF) {
-        const e2 = eio(clamp((p - 0.32) / 0.16)), e3 = eio(clamp((p - 0.56) / 0.28)), e4 = ease(clamp((p - 0.84) / 0.14));
+        const e2 = eio(clamp((p - 0.32) / 0.16)), lz = eio(clamp((p - 0.42) / 0.18)), e3 = eio(clamp((p - 0.65) / 0.27)), e4 = ease(clamp((p - 0.84) / 0.14));
         zF.style.clipPath = e2 >= 1 ? "none" : `inset(${((1 - e2) * 100).toFixed(2)}% 0 0 0)`;
-        const tw = Math.min(vw * (mob ? 0.56 : 0.26), 380), th = tw / 1.5, cy = vh * 0.4, iT = (cy - th / 2) * (1 - e3), iB = (vh - cy - th / 2) * (1 - e3), iX = (vw - tw) / 2 * (1 - e3);
+        const tw = Math.min(vw * (mob ? 0.56 : 0.26), 380, vh * 0.62), th = tw / 1.5, cy = vh * 0.4, iT = (cy - th / 2) * (1 - e3), iB = (vh - cy - th / 2) * (1 - e3), iX = (vw - tw) / 2 * (1 - e3);
         zN.style.clipPath = e3 >= 1 ? "none" : `inset(${iT.toFixed(1)}px ${iX.toFixed(1)}px ${iB.toFixed(1)}px ${iX.toFixed(1)}px round ${((1 - e3) * 2).toFixed(1)}px)`;
-        zN.firstElementChild.style.transform = `scale(${(1.18 - e3 * 0.18).toFixed(4)})`;
-        if (zL._top !== (zL._top = Math.round(cy + th / 2 + vh * 0.03))) zL.style.top = zL._top + "px";   /* only changes on resize */ zL.style.opacity = clamp(1 - e3 * 3).toFixed(3);
-        zL.firstElementChild.style.transform = `translate3d(0,${((1 - eio(clamp((p - 0.4) / 0.14))) * 110).toFixed(1)}%,0)`;
-        zH.style.opacity = e4.toFixed(3); zH.firstElementChild.firstElementChild.style.transform = `translate3d(0,${((1 - e4) * 104).toFixed(1)}%,0)`; zH.style.visibility = e4 > 0 ? "visible" : "hidden";
+        /* the lens: the window first shows the whole view, then zooms in on the tower while the focal length counts up from the last photo's to this one's; the corners lock, and it opens */
+        const z0 = zMm ? Math.max(tw / vw, th / (vh * 0.8)) * 1.03 : 1.18; zN.firstElementChild.style.transform = `scale(${(z0 * Math.pow(1.18 / z0, lz) * (1 - e3) + e3).toFixed(4)})`;
+        if (zMm) {
+          const mmv = String(Math.round(zF0 * Math.pow(zF1 / zF0, lz))); if (zMm.textContent !== mmv) zMm.textContent = mmv;
+          const o = 14 + (1 - lz) * 20, L = iX - o, Tp = iT - o, R = vw - iX + o, B = vh - iB + o, lock = lz >= 1 ? "1" : "0"; if (zAf.dataset.ok !== lock) zAf.dataset.ok = lock;
+          zCn.forEach((el, i) => { el.style.transform = `translate3d(${(i % 2 ? R - el._w : L).toFixed(1)}px,${(i > 1 ? B - el._w : Tp).toFixed(1)}px,0)`; });
+          zAf.style.opacity = (eio(clamp((p - 0.4) / 0.08)) * clamp(1 - e3 * 1.6)).toFixed(3);
+        }
+        if (zL._top !== (zL._top = Math.round(cy + th / 2 + vh * 0.03))) { zL.style.top = zL._top + "px"; zCn.forEach((el) => { el._w = el.offsetWidth; }); }   /* only changes on resize */ zL.style.opacity = clamp(1 - e3 * 3).toFixed(3);
+        zL.firstElementChild.style.transform = `translate3d(0,${((1 - ease(clamp((p - 0.38) / 0.1))) * 110).toFixed(1)}%,0)`;
+        if (zH) { zH.style.opacity = e4.toFixed(3); zH.firstElementChild.firstElementChild.style.transform = `translate3d(0,${((1 - e4) * 104).toFixed(1)}%,0)`; zH.style.visibility = e4 > 0 ? "visible" : "hidden"; }
       }
     }
-    [eqS, ctS].forEach((sec) => { const r = rect(sec); if (r.top > vh || r.bottom < 0) return; const e = reduce ? 1 : ease(clamp((vh - r.top) / (vh * 0.9))); sec.style.clipPath = e >= 1 ? "none" : `inset(0 ${((1 - e) * 7).toFixed(2)}% 0 ${((1 - e) * 7).toFixed(2)}% round ${((1 - e) * 32).toFixed(1)}px)`; });
+    [eqS].forEach((sec) => { const r = rect(sec); if (r.top > vh || r.bottom < 0) return; const e = reduce ? 1 : ease(clamp((vh - r.top) / (vh * 0.9))); sec.style.clipPath = e >= 1 ? "none" : `inset(0 ${((1 - e) * 7).toFixed(2)}% 0 ${((1 - e) * 7).toFixed(2)}% round ${((1 - e) * 32).toFixed(1)}px)`; });
+    /* Johannesburg and Cape Town are one shot on one pinned scene. t counts screens into Johannesburg, c screens into Cape Town (it starts at -1, as the last Johannesburg photo leaves). */
+    if (joSec) { const r = rect(joSec), endB = ctLy ? rect(ctLy).bottom : r.bottom, h = hyJ ? -rect(hySec).top / vh : -9, on = r.top <= 1 && endB > (hyJ ? 1 : -vh * 0.2);
+      const pan = eio(clamp((h + 0.9) / 0.9)), amb = eio(clamp((h + 0.84) / 0.62)), leave = eio(clamp((h + 0.96) / 0.42));   /* h counts screens into Hyderabad: the ground slides sideways while the sky warms */
+      if (hyJ) { const o2 = h > -0.9 && (kaSec ? rect(kaSec).top > vh * 0.42 : rect(hySec).bottom > -vh * 0.2) ? "1" : "0"; if (hyEl.dataset.on !== o2) hyEl.dataset.on = o2; const fin = h >= -0.002; hyX = (1 - pan) * hyD; if (hyK._f !== fin) { hyK._f = fin; hyK.style.opacity = fin ? "1" : "0"; } const pg = pan.toFixed(3); if (hyG._o !== pg) { hyG._o = pg; hyG.style.opacity = pg; } } if (joEl.dataset.on !== (on ? "1" : "0")) joEl.dataset.on = on ? "1" : "0";   /* takes over from the zoom at the very frame they match */
+      if (on || snap) {
+        const op = (el, v) => { v = v < 0.004 ? "0" : v > 0.996 ? "1" : v.toFixed(3); if (el._o !== v) { el._o = v; el.style.opacity = v; el.style.visibility = v === "0" ? "hidden" : ""; } };   /* layers that cannot be seen are not drawn */
+        if (!joF) {
+          joH = joC.offsetHeight; joY0 = joC.offsetTop; const y0 = joY0, H = joH;
+          joF = clamp((joW.offsetTop + joW.offsetHeight * 1.02 - (y0 + H * 0.135)) / vh, 0.16, 0.5) * vh;   /* how far to tilt so the name has open sky */
+          joW.style.setProperty("--fall", Math.round(y0 + H * 0.88 + vh * 0.03 - joW.offsetTop) + "px");   /* how far a letter drops to be hidden */
+          joEl.style.setProperty("--lift", Math.round(-joF * 0.96) + "px");   /* phones: CSS does the rise, so a finger on the screen never waits for script */
+          joX = vh * 1.04 - (y0 + H - H * 0.875 * 1.14);   /* how far the skyline sinks to be gone, aerial included */
+          if (ctT) { ctH = ctT.offsetHeight; ctY = ctT.offsetTop; if (hyJ) hyD = ctT.offsetLeft + ctT.offsetWidth + ctT.offsetWidth * 0.2 - (hyL.offsetLeft - hyL.offsetWidth / 2); ctW.style.setProperty("--up", Math.round(ctY + ctH * 0.4 - ctW.offsetTop) + "px"); }
+        }
+        const t = -r.top / vh, lt = rect(joLy).top, run = rect(joLy).height - vh, c = ctSc ? -rect(ctSc).top / vh : -9, cl = ctLy ? rect(ctLy).top / vh : 9;
+        const a = eio(clamp((t - 0.03) / 0.74)), b = eio(clamp((vh * 1.3 - lt) / (vh * 0.95))), q = clamp(-lt / run);
+        const st = t > 0.4 ? (lt < vh * (mob ? 1.275 : 1.14) ? "fall" : "show") : ""; if (joEl.dataset.s !== st) joEl.dataset.s = st;
+        const up = st === "fall" && !mob ? 1 : 0; joU = snap || reduce ? up : joU + (up - joU) * (1 - Math.exp(-dt * 5)); if (Math.abs(up - joU) > 0.002) frame.busy = true; else joU = up;   /* the city comes back up as the letters let go, so they land behind it */
+        const sink = eio(clamp((c + 0.96) / 0.66)), rise = ease(clamp((c + 0.7) / 0.82)), lit = eio(clamp((c + 0.92) / 0.6)), dn = clamp(1 - lt / (vh * 0.75)) * (1 - lit), dc = clamp(1 - cl / 0.75) * (1 - leave * 0.8);
+        const y = joF * a * (1 - joU * 0.96), z = 1 + a * 0.016 + b * 0.02 + q * 0.1;   /* mouse drift and its margin fade in with the tilt, so the first frame matches the zoom */
+        const gone = sink >= 1; if (joC._g !== gone) { joC._g = gone; joC.style.visibility = gone ? "hidden" : ""; }
+        if (!gone) joC.style.transform = `translate3d(calc(-50% + ${(-pmx * 9 * a).toFixed(1)}px),${(y + sink * joX).toFixed(1)}px,0) scale(${z.toFixed(4)})`;
+        joK.style.transform = `translate3d(calc(-50% + ${(-pmx * 3 * a).toFixed(1)}px),${(y * 0.86 + sink * vh * 0.1).toFixed(1)}px,0) scale(${(1 + a * 0.01 + b * 0.03).toFixed(4)})`;
+        /* one day passing: daylight, then blue as the name shows, then the storm as it falls; Cape Town opens blue again and goes dark as its photos arrive */
+        const g = eio(clamp((t - 0.02) / 0.66)), night = eio(clamp((1.3 - cl) / 0.85)), dusk = Math.max(b * (1 - lit), night * 0.98 * (c > -0.3 ? 1 : 0)), blue = g * 0.84 + b * 0.16;
+        op(joB, 1 - g * 0.5 - b * 0.5); op(joL, joMo && lit > 0 ? 0 : blue); if (joMo) op(joMo, lit > 0 ? 1 : 0); op(joN, dusk); op(joA, blue >= 1 || dusk >= 1 ? 0 : 1); op(joD, Math.max(g * 0.34 + b * 0.66 - lit * 0.7, night) * (1 - amb));
+        /* cloud: gathers around the name, lifts as the city returns, then rolls in over Table Mountain */
+        op(joV, Math.max(clamp((t - 0.34) / 0.36) * (1 - b), rise * (1 - dc * 0.6) * (1 - amb)) * 0.8);
+        joV.style.transform = `translate3d(0,${(rise > 0 ? ctY + ctH * 0.02 + (1 - rise) * vh * 0.4 : joW.offsetTop + joW.offsetHeight * 0.62 + (1 - a) * vh * 0.2 - b * vh * 0.2).toFixed(1)}px,0)`;
+        if (ctT) {
+          const sc = c > -0.04 && cl > (mob ? 1.27 : 1.13) ? "up" : ""; if (joEl.dataset.c !== sc) joEl.dataset.c = sc;
+          const lt2 = c > -0.05 && cl < (mob ? 1.24 : 1.1) ? "1" : "0"; if (joEl.dataset.l !== lt2) joEl.dataset.l = lt2;
+          const hid = rise <= 0; if (ctT._g !== hid) { ctT._g = hid; ctT.style.visibility = hid ? "hidden" : ""; }
+          op(ctD, 1 - night); op(ctNi, night > 0 ? 1 : 0);
+          if (!hid) ctT.style.transform = `translate3d(${(-pmx * 7 - pan * hyD).toFixed(1)}px,${((1 - rise) * ctH * 1.06).toFixed(1)}px,0) scale(${(1 + clamp((c + 0.2) / 6) * 0.1).toFixed(4)})`;
+          op(ctG, rise * night * (1 - dc * 0.5) * (1 - amb)); op(ctMt, clamp((c + 0.1) / 0.2) * clamp((cl - 1) / 0.14));
+        }
+        if (joCap) op(joCap, 1 - clamp((c + 0.97) / 0.3));   /* the caption leaves with its photo */
+        if (joAm) op(joAm, amb);
+        op(joS, Math.max(dn, dc) * (1 - amb)); op(joM, clamp((t - 0.4) / 0.3) * clamp((lt / vh - 1) / 0.14));
+      }
+    }
+    if (hySec) { const r = rect(hySec); if (r.bottom > -vh * 0.2 && r.top < vh * 1.2) {
+      if (!hyF) { hyF = true; /* computers: the city waits low enough to leave the whole sky to the name, then rises once the letters fall */
+        hyA = mob ? vh * 0.17 : clamp((hyW.offsetTop + hyW.offsetHeight * 0.97 - hyL.offsetTop) / vh, 0.17, 0.62) * vh; hyB = mob ? 0 : Math.max(0, vh * 0.16 - hyL.offsetTop);
+        hyW.style.setProperty("--fall", Math.round(hyL.offsetTop + hyL.offsetHeight * 0.74 + hyA - hyW.offsetTop) + "px"); }   /* how far a letter must drop to be hidden behind the lowest roof */
+      const lt = rect(hyLy).top, run = rect(hyLy).height - vh, up = eio(clamp((vh * 1.3 - lt) / (vh * 0.95))), q = clamp(-lt / run), dn = clamp(1 - lt / (vh * 0.75));
+      const st = r.top < vh * (hyJ ? (mob ? 0.04 : -0.1) : mob ? 0.42 : -0.14) ? (lt < vh * 1.14 ? "fall" : "show") : ""; if (hyEl.dataset.s !== st) hyEl.dataset.s = st;
+      hyL.style.transform = `translate3d(calc(-50% + ${(hyX - pmx * 10).toFixed(1)}px),${(hyB + (1 - up) * (hyA - hyB) + q * vh * 0.045).toFixed(1)}px,0) scale(${(1 + up * 0.03 + q * 0.13).toFixed(4)})`;
+      const v = kaSec ? -rect(kaSec).top / vh : -9, climb = eio(clamp((v + 0.96) / 0.62));   /* leaving for Kashmir: the city falls away below */
+      if (climb > 0) { hyL.style.transform = `translate3d(calc(-50% + ${(-pmx * 10).toFixed(1)}px),${(hyB + q * vh * 0.045 + climb * vh * 1.05).toFixed(1)}px,0) scale(${(1.16 - climb * 0.1).toFixed(4)})`; if (hyCap) hyCap.style.opacity = clamp(1 - (v + 0.97) / 0.25).toFixed(3); hyCap._k = 1; } else if (hyCap && hyCap._k) { hyCap._k = 0; hyCap.style.opacity = ""; }
+      hyS.style.opacity = (dn * (1 - eio(clamp((v + 0.96) / 0.4)) * 0.7)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh + 0.12) / 0.2) : 1)).toFixed(3);
+    } }
+    /* Kashmir: up through the cloud, out above the peaks before dawn. The name stands behind the ridge, then the sun comes up into the real photo and the chapter carries straight on from it. */
+    if (kaSec) { const v = -rect(kaSec).top / vh, cl = rect(kaLy).top / vh, on = v > -0.9 && cl > -0.02; const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
+      const live = cl <= 0.001 ? "1" : "0"; if (kaSec.dataset.live !== live) kaSec.dataset.live = live;   /* the photo pages take over on the frame where both look the same */
+      if (kaCap) { const oc = clamp(-cl / 0.1).toFixed(3); if (kaCap._o !== oc) { kaCap._o = oc; kaCap.style.opacity = oc; } }
+      if (on) {
+        const veil = clamp((v + 0.8) / 0.34) * (1 - eio(clamp((v + 0.4) / 0.46))), up = ease(clamp((v + 0.44) / 0.7)), day = eio(clamp((1.02 - cl) / 0.86));
+        const seen = v > -0.46 ? "1" : "0"; if (kaEl.dataset.seen !== seen) kaEl.dataset.seen = seen;
+        kaV.style.opacity = veil.toFixed(3);
+        const c1 = clamp((v + 0.9) / 0.95), c2 = clamp((v + 0.8) / 0.95), fo = (x) => clamp(x * 6) * clamp((1 - x) * 5);
+        kaA.style.transform = `translate3d(0,${(-90 + c1 * 215).toFixed(2)}svh,0)`; kaA.style.opacity = fo(c1).toFixed(3); kaB.style.transform = `translate3d(0,${(-105 + c2 * 240).toFixed(2)}svh,0) scaleX(-1)`; kaB.style.opacity = fo(c2).toFixed(3);
+        const drop = mob ? 0.1 : 0.15; kaI.style.transform = `translate3d(0,${((drop * (1 - day) + (1 - up) * 0.16) * vh).toFixed(1)}px,0) scale(${(1.03 + (1 - up) * 0.07).toFixed(4)})`;
+        kaD.style.opacity = day.toFixed(3); kaD.style.visibility = day > 0 ? "visible" : "hidden";
+        const st = v > -0.03 ? (cl > 0.98 ? "show" : "gone") : ""; if (kaEl.dataset.s !== st) kaEl.dataset.s = st;
+        kaM.style.opacity = (clamp((v + 0.1) / 0.2) * clamp((cl - 0.7) / 0.2)).toFixed(3);
+      }
+    }
+    if (ntSec) { const r = rect(ntSec); if (r.bottom > -vh * 0.2 && r.top < vh * 1.2) {
+      const lt = rect(ntLy).top, run = rect(ntLy).height - vh, v = Math.min(1, vh / ntH);
+      const up = eio(clamp((vh * 0.4 - r.top) / (vh * 0.95))), dn = clamp(1 - lt / (vh * 0.8)), q = clamp((vh * 0.8 - lt) / (vh * 0.8 + run));
+      const t0 = Math.max(0, 0.207 - v * 0.17), t1 = Math.max(t0, Math.min(1 - v, 0.6));
+      ntW.style.transform = `translate3d(-50%,${(-(t0 + (t1 - t0) * q) * ntH).toFixed(1)}px,0)`;
+      ntN.style.transform = `translate3d(${(-pmx * 14).toFixed(1)}px,${(reduce ? 0 : (1 - up + dn * dn) * 185).toFixed(2)}%,0)`;   /* sunrise as you arrive, sunset as the first print comes up */
+      ntSh.style.opacity = dn.toFixed(3); if (ntM) ntM.style.opacity = (up * clamp(1 - dn * 3)).toFixed(3);
+    } }
     if (rdS && rdIn) { const r = rect(rdS); if (r.bottom > 0 && r.top < vh) {
       /* opens like a film gate: a thin slit appears the moment the section enters, then widens to full screen as it pins */
       const enter = clamp(1 - r.top / vh), p = clamp(-r.top / Math.max(1, r.height - vh));
@@ -267,7 +389,17 @@
         if (el > RD.cutLen && RD.cut) RD.cut(t);
       }
     } }
-    const cr = rect(ctS); if (cr.top < vh * 1.3) plane.style.transform = `rotateX(${(64 - clamp((vh - cr.top) / vh) * 20).toFixed(2)}deg) translateZ(-120px)`;
+    /* closing: the wall of moving prints leans back into a slant while four focus corners close in from the edges of the screen. When they reach the headline they lock on and it pops forward (timed in CSS). */
+    { const r = rect(ctS); if (r.top < vh * 1.1 && r.bottom > 0) {
+      const en = reduce ? 1 : ease(clamp(1 - r.top / vh)), run = r.height - vh, p = reduce || run < 40 ? 1 : clamp(-r.top / (run * 0.88)); FIN.p += (p - FIN.p) * k; const q = FIN.p;
+      const a = eio(clamp(q / 0.72)), on = q > 0.56;
+      finPl.style.transform = `rotateX(${(a * 26).toFixed(2)}deg) rotate(${(-a * 9).toFixed(2)}deg) scale(${(1.02 + a * 0.4).toFixed(4)})`;
+      finRows.forEach((el, i) => { el.style.transform = `translate3d(${((1 - en) * (i % 2 ? 34 : -34) + pmx * (i % 2 ? 0.5 : -0.5)).toFixed(2)}vw,0,0)`; });
+      if (!FIN.m) { const P = finPin.getBoundingClientRect(), F = finAf.getBoundingClientRect(), e = mob ? 12 : 24; FIN.m = [P.left + e - F.left, P.top + (mob ? 66 : 74) - F.top, P.right - e - F.right, P.top + vh - e - F.bottom]; }   /* how far each corner is from the edge of the screen */
+      if (FIN.on !== on) { FIN.on = on; ctS.classList.toggle("lock-on", on); if (on) finBr.forEach((el) => { el.style.transform = ""; }); }
+      if (!on) { const o = 1 - eio(clamp((q - 0.06) / 0.5)) * 0.86, m = FIN.m; finBr.forEach((el, i) => { el.style.transform = `translate3d(${(m[i % 2 ? 2 : 0] * o).toFixed(1)}px,${(m[i > 1 ? 3 : 1] * o).toFixed(1)}px,0)`; }); }
+      finAf.style.setProperty("--br", clamp((en - 0.7) / 0.3).toFixed(3));
+    } }
     LYS.forEach((L) => {
       const q = prog(L.el, vh); L.sp += (q.p - L.sp) * k; if (L.type === "duo") document.body.classList.toggle("clean", q.p > 0 && q.p < 1); if (!q.vis) return;
       const n = L.items.length;
@@ -315,6 +447,21 @@
     });
     snap = false; requestAnimationFrame(frame);
   }
+  /* Notched mouse wheels jump in steps; this turns each step into a short glide. Trackpads and touch are smooth already and are left alone. */
+  if (!reduce && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let to = 0, at = 0, on = false, notch = false, lastE = 0, lt = 0;
+    const max = () => document.documentElement.scrollHeight - innerHeight;
+    const glide = (t) => { if (!on) return; if (Math.abs(scrollY - at) > 3) { on = false; return; }   /* something else moved the page: let go */ const d = Math.min(0.05, (t - lt) / 1000 || 0.016); lt = t; at += (to - at) * (1 - Math.exp(-d * 10)); if (Math.abs(to - at) < 0.6) { at = to; on = false; } scrollTo({ top: at, behavior: "instant" }); at = Math.abs(scrollY - at) < 1.5 ? at : scrollY; if (on) requestAnimationFrame(glide); };
+    ["keydown", "pointerdown"].forEach((k) => addEventListener(k, () => { on = false; }, true));
+    addEventListener("wheel", (e) => {
+      const now = performance.now(), fresh = now - lastE > 220; lastE = now;
+      if (fresh) notch = e.deltaMode === 1 || (Math.abs(e.deltaY) >= 90 && Math.abs(e.wheelDeltaY || 0) % 120 === 0);   /* a trackpad gesture always starts with a tiny step */
+      if (!notch || e.ctrlKey || e.shiftKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || mobQ.matches || document.documentElement.classList.contains("lock")) { on = false; return; }
+      for (let n = e.target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return;
+      e.preventDefault(); const step = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaY; if (!on) { to = at = scrollY; }
+      to = Math.max(0, Math.min(max(), to + step)); if (!on) { on = true; lt = now; requestAnimationFrame(glide); }
+    }, { passive: false });
+  }
   requestAnimationFrame(frame);
 
   /* ---------- index hover ---------- */
@@ -322,8 +469,12 @@
   $$("#ixList a").forEach((a) => { const f = () => ixOn(+a.dataset.i); a.addEventListener("pointerenter", f); a.addEventListener("focus", f); });
 
   /* ---------- warm up each chapter's photos ~1.5 screens before you reach it, so prints never show up blank ---------- */
-  const warm = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; $$("img[loading=lazy]", e.target).forEach((im) => { im.loading = "eager"; }); warm.unobserve(e.target); }), { rootMargin: "150% 0px" });
-  $$("#chapters > section, #ride, .band, #contact").forEach((s) => warm.observe(s));
+  const warm = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; $$("img[loading=lazy]", e.target).forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });   /* unpacked off the main thread before they are needed, so none lands mid-scroll */ warm.unobserve(e.target); }), { rootMargin: "150% 0px" });
+  $$("#chapters section, #ride, #contact").forEach((s) => warm.observe(s));
+
+  /* the pinned city scenes and the video covers are not on the first screen, so they wait: they load once the page has settled, or the moment you scroll or pick a chapter */
+  let woke = false; const wake = () => { if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
+  addEventListener("load", () => setTimeout(wake, 1600), { once: true }); addEventListener("scroll", wake, { once: true, passive: true });
 
   /* ---------- reveals ---------- */
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
@@ -383,6 +534,17 @@
     new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting && vset && mobQ.matches) { vset = false; vid.pause(); vid.removeAttribute("src"); vid.load(); } }), { rootMargin: "250% 0px" }).observe(vid);
   }
 
+  /* Nature film: loads when near, plays only while on screen, freed on phones once well past. Data saver keeps the still. */
+  const ntV = $("#ntV");
+  if (ntV) {
+    ntV.muted = true; let nset = false, seen = false; const saver = !!(navigator.connection && navigator.connection.saveData), go = () => { if (seen && nset && !reduce) ntV.play().catch(() => {}); };
+    new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { if (!nset && !saver && !reduce) { nset = true; ntV.src = mobQ.matches ? ntV.dataset.srcP : ntV.dataset.src; ntV.preload = "auto"; go(); } }
+      else if (nset && mobQ.matches) { nset = false; ntV.pause(); ntV.removeAttribute("src"); ntV.load(); }
+    }), { rootMargin: "110% 0px" }).observe(ntSec);
+    new IntersectionObserver((es) => es.forEach((e) => { seen = e.isIntersecting; if (seen) go(); else ntV.pause(); })).observe(ntSec);
+  }
+
   /* ride montage: clips load only when the section is near and are unloaded again once you have moved well past it.
      Portrait phones get full-resolution centre crops (all the pixels that actually show on a tall screen); data saver gets the small cut.
      Phones decode one clip at a time: the next one is seeked and waiting, and only starts at the cut (the 0.6s crossfade hides the start). */
@@ -419,7 +581,14 @@
   /* ---------- in-page links: dip to black, jump, return ---------- */
   const veil = $("#veil");
   const byHash = (h) => { const id = decodeURIComponent((h || "").replace(/^#/, "")); return id ? document.getElementById(id) : null; };
-  const goTo = (tgt) => { RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight : tgt.getBoundingClientRect().top + scrollY); snap = true; };
+  const goTo = (tgt) => { wake(); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 : ntSec && tgt === ntSec ? 0.58 : 0);
+    if (nm) {   /* phones: land exactly on the chapter's name, and stay on it while photos above finish loading and shift the page (until the first touch) */
+      const end = performance.now() + 1100; frame.hold = true; root.classList.remove("snap"); snap = true;
+      const stop = () => { if (!frame.hold) return; frame.hold = false; removeEventListener("touchstart", stop); removeEventListener("wheel", stop); if ($("#snaps i")) root.classList.add("snap"); };
+      const keep = () => { if (!frame.hold) return; const y = Math.round(tgt === ctS ? finEnd() : tgt.getBoundingClientRect().top + scrollY + SVH * nm); if (Math.abs(scrollY - y) > 1) { scrollTo(0, y); frame.dirty = true; } if (performance.now() < end) requestAnimationFrame(keep); else stop(); };
+      addEventListener("touchstart", stop, { passive: true }); addEventListener("wheel", stop, { passive: true }); keep(); return;
+    }
+    const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight + (tgt === joSec ? Math.round(VH() * 0.86) : 0) : tgt.getBoundingClientRect().top + scrollY + (tgt === hySec && !mobQ.matches ? innerHeight * 0.34   : kaSec && tgt === kaSec ? Math.round(innerHeight * 0.3) : ctSc && tgt === ctSc ? Math.round(VH() * (mobQ.matches ? 0.12 : 0.3)) : 0)); snap = true; };
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]'); if (!a) return; const tgt = byHash(a.getAttribute("href")); if (!tgt) return;
     e.preventDefault(); const go = () => goTo(tgt);
@@ -434,24 +603,11 @@
   /* ---------- jump to a photo inside a pinned layout ---------- */
   document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (!g) return; const el = g.closest(".ly"), n = $$("[data-go]", el).length, r = el.getBoundingClientRect(); scrollTo({ top: r.top + scrollY + (n > 1 ? +g.dataset.go / (n - 1) : 0) * (r.height - innerHeight) + 2, behavior: reduce ? "auto" : "smooth" }); });
 
-  /* ---------- closing frame: a viewfinder flicking through every photo, a doorway to the Full Gallery ---------- */
-  const ctEnd = $("#ctEnd");
-  if (ctEnd && ALL.length) {
-    const ims = $$(".ct-vf img", ctEnd), ctN = $("#ctN"), pool = ALL.slice();
-    const light = (p) => { const k = VAR[bs(p.src)]; return k ? `${k}-${VW[k][0]}.webp` : (window.TML_THUMB ? TML_THUMB(p.src) : p.src); };
-    for (let i = pool.length - 1; i > 0; i--) { const j = (i * 7919) % (i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }   /* fixed shuffle so chapters mix */
-    let ci = 0, fl = 0, tm = 0;
-    const label = () => { if (ctN) ctN.textContent = `Frame ${String(pool[ci].gi + 1).padStart(2, "0")} / ${ALL.length} · ${pool[ci].ch}`; };
-    ims[0].src = light(pool[0]); label();
-    const step = () => { ci = (ci + 1) % pool.length; const nx = ims[fl ^ 1], p = pool[ci]; nx.onload = () => { nx.classList.add("on"); ims[fl].classList.remove("on"); fl ^= 1; label(); }; nx.src = light(p); };
-    if (!reduce) new IntersectionObserver((es) => es.forEach((e) => { clearInterval(tm); if (e.isIntersecting) tm = setInterval(step, 1500); }), { threshold: 0.2 }).observe(ctEnd);
-  }
-
   /* ---------- lightbox ---------- */
   const lb = $("#lb"), lbImg = $("#lbImg"); let cur = 0, last = null, lbT = 0;
-  const show = (i) => { cur = (i + ALL.length) % ALL.length; const p = ALL[cur]; lbImg.closest(".print").style.setProperty("--ar", AR[bs(p.src)] || 1.5); lbImg.onload = () => lbImg.closest(".print").style.setProperty("--ar", (lbImg.naturalWidth / lbImg.naturalHeight).toFixed(3)); lbImg.removeAttribute("srcset"); const vs = ssOf(p.src); if (vs) { lbImg.sizes = "(max-width:860px) 90vw, 56vw"; lbImg.srcset = vs; } lbImg.src = p.src; lbImg.alt = p.alt || ""; $("#lbK").textContent = p.ch; $("#lbT").textContent = p.t; $("#lbS").textContent = p.story || ""; $("#lbE").textContent = p.exif || ""; };
+  const show = (i) => { cur = (i + ALL.length) % ALL.length; const p = ALL[cur]; lbImg.closest(".print").style.setProperty("--ar", AR[bs(p.src)] || 1.5); lbImg.onload = () => lbImg.closest(".print").style.setProperty("--ar", (lbImg.naturalWidth / lbImg.naturalHeight).toFixed(3)); lbImg.removeAttribute("srcset"); const vs = ssOf(p.src); if (vs) { lbImg.sizes = "(max-width:860px) 90vw, 56vw"; lbImg.srcset = vs; } lbImg.src = p.src; lbImg.alt = p.alt || ""; $("#lbK").textContent = p.ch; $("#lbT").textContent = p.t; $("#lbS").textContent = p.story || ""; $("#lbE").textContent = p.exif || ""; document.dispatchEvent(new Event("tml:show")); };
   const open = (i, from) => { clearTimeout(lbT); last = from; show(i); lb.hidden = false; document.documentElement.classList.add("lock"); requestAnimationFrame(() => lb.classList.add("on")); $("#lbX").focus(); };
-  const close = () => { lb.classList.remove("on"); document.documentElement.classList.remove("lock"); lbT = setTimeout(() => { lb.hidden = true; }, 300); if (last) last.focus({ preventScroll: true }); };
+  const close = () => { document.dispatchEvent(new Event("tml:close")); lb.classList.remove("on"); document.documentElement.classList.remove("lock"); lbT = setTimeout(() => { lb.hidden = true; }, 300); if (last) last.focus({ preventScroll: true }); };
   document.addEventListener("click", (e) => { const b = e.target.closest("button[data-gi]"); if (b) open(+b.dataset.gi, b); });
   $("#lbX").addEventListener("click", close); $("#lbPrev").addEventListener("click", () => show(cur - 1)); $("#lbNext").addEventListener("click", () => show(cur + 1));
   lb.addEventListener("click", (e) => { if (e.target === lb) close(); });
@@ -460,6 +616,9 @@
     if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") show(cur - 1); else if (e.key === "ArrowRight") show(cur + 1);
     else if (e.key === "Tab") { const f = $$("button", lb), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
   });
+
+  /* what light.js needs from this page */
+  window.TML_HOME = { ALL, AR, bs, ssOf, show, open, cur: () => cur };
 
   const root = document.documentElement;
 
@@ -475,24 +634,31 @@
       if (!mobQ.matches) { root.classList.remove("snap"); box.innerHTML = ""; sig = ""; return; }
       const vh = SVH, g = [], abs = (el) => el.getBoundingClientRect().top + scrollY;
       const H = $("#hero"); if (H) g.push([0, Math.round((H.offsetHeight - vh) * 0.97)]);
-      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, 0.5, 1].map((f) => Math.round(zt + zr * f))); }
+      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, zMm ? 0.62 : 0.5, 1].map((f) => Math.round(zt + zr * f))); }
       LYS.forEach((L) => {
         if (L.type === "mosaic") return;
         const n = L.type === "wall" ? $$(".print", L.el).length || L.items.length : L.items.length, top = abs(L.el), run = L.el.offsetHeight - vh;
         if (n > 1 && run > 0) g.push(Array.from({ length: n }, (_, i) => Math.round(top + run * i / (n - 1))));
       });
+      if (joSec) { const y = Math.round(abs(joSec) + vh * 0.86); g.push([-Math.round(abs(joSec) + vh * 0.43), y, -Math.round(y + (abs(joLy) - y) * 0.31), -Math.round(y + (abs(joLy) - y) * 0.65)]); }   /* the name, then a soft rest once the letters have dropped (a gentle swipe never springs back; a normal one goes through) */
+      if (ctSc) { const y = Math.round(abs(ctSc) + vh * 0.12); g.push([-Math.round(abs(ctSc) - vh * 0.34), y, -Math.round(y + (abs(ctLy) - y) * 0.31), -Math.round(y + (abs(ctLy) - y) * 0.65)]); }
+      if (hySec) { const y = Math.round(abs(hySec) + vh * 0.36); g.push([...(hyJ ? [-Math.round(abs(hySec) - vh * 0.34)] : []), y, -Math.round(y + (abs(hyLy) - y) * 0.31), -Math.round(y + (abs(hyLy) - y) * 0.65)]); }   /* the name over the skyline */
+      if (kaSec) { const y = Math.round(abs(kaSec) + vh * 0.16); g.push([-Math.round(abs(kaSec) - vh * 0.64), -Math.round(abs(kaSec) - vh * 0.28), y, -Math.round(y + (abs(kaLy) - y) * 0.31), -Math.round(y + (abs(kaLy) - y) * 0.65)]); }
+      const lt = $("#spectrum.lt"); if (lt && lt.offsetHeight > vh * 1.5) { const y = abs(lt), r = lt.offsetHeight - vh; g.push([-Math.round(y - vh * 0.42), ...[0.02, 0.14, -0.27, -0.4, 0.53, -0.655, -0.78, 0.9, -1].map((f) => Math.sign(f) * Math.round(y + r * Math.abs(f)))]); }
+      if (ntSec) g.push([Math.round(abs(ntSec) + vh * 0.58)]);   /* the name, fully risen */
       const mx = $(".mx"), rows = mx ? $$(".mx-row", mx) : [];
       if (rows.length > 1) { const top = abs(mx), h = rows[0].offsetHeight; g.push(rows.map((_, i) => Math.round(top + i * h))); }
-      g.sort((x, y) => x[0] - y[0]);
-      const end = document.documentElement.scrollHeight - vh, out = []; let last = -1e9;
+      const end = Math.floor(ctS.getBoundingClientRect().bottom + scrollY - vh)   /* the real page bottom: scrollHeight would count these markers themselves */;
+      g.sort((x, y) => Math.abs(x[0]) - Math.abs(y[0]));
+      const out = []; let last = -1e9;
       g.forEach((T) => {
-        T = T.filter((y) => y > last + 2 && y <= end); if (!T.length) return;
-        if (last > -1e9 && T[0] - last > 2) out.push(`<i style="top:${last}px;height:calc(${T[0] - last}px + 100vh)"></i>`);   /* free stretch */
-        T.forEach((y) => out.push(`<i class="st" style="top:${y}px"></i>`)); last = T[T.length - 1];
+        const soft = new Set(T.filter((y) => y < 0).map((y) => -y)); T = T.map(Math.abs).filter((y) => y > last + 2 && y <= end); if (!T.length) return;
+        if (last > -1e9 && T[0] - last > vh * 0.9) out.push(`<i style="top:${last}px;height:calc(${T[0] - last}px + 100vh)"></i>`);   /* free stretch */
+        T.forEach((y) => out.push(`<i${soft.has(y) ? "" : ' class="st"'} style="top:${y}px"></i>`)); last = T[T.length - 1];
       });
       if (last > -1e9 && end - last > 2) out.push(`<i style="top:${last}px;height:${end - last + vh}px"></i>`);   /* ends exactly at the page bottom (never grows it) */
       const html = out.join(""); if (html !== sig) { sig = html; box.innerHTML = html; }
-      root.classList.add("snap");
+      if (!frame.hold) root.classList.add("snap");
     };
     let bT; const later = () => { clearTimeout(bT); bT = setTimeout(build, 250); };
     const _m2 = measure; measure = function () { _m2(); later(); };
@@ -500,7 +666,9 @@
   }
 
   /* ---------- intro ---------- */
-  if (reduce) document.body.classList.add("ready");
+  /* the loader plays on every fresh visit; coming back from the Full Gallery goes straight in */
+  let back = false; try { const nav = performance.getEntriesByType("navigation")[0]; back = !!document.referrer && new URL(document.referrer).origin === location.origin && nav && nav.type !== "reload"; } catch (e) {}
+  if (reduce || back) { if (back) { const it = $("#intro"); if (it) it.style.display = "none"; } document.body.classList.add("ready"); }
   else {
     if (scrollY < 10 && !landing) root.classList.add("lock");
     const pc = $("#preCount"), pb = $("#preBar"), t0 = performance.now(), D = 2100;

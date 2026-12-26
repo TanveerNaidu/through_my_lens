@@ -25,6 +25,8 @@
     "html.vf-on input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=submit]):not([type=button]), html.vf-on textarea, html.vf-on [contenteditable=''], html.vf-on [contenteditable=true] { cursor: text !important; }",
     ".vf-cur { position: fixed; left: 0; top: 0; z-index: 2147483646; width: 0; height: 0; pointer-events: none; color: #fff; mix-blend-mode: difference; opacity: 0; transition: opacity .25s; }",
     ".vf-cur.live { opacity: 1; }",
+    ".vf-cur:not(.live) { visibility: hidden; transition: opacity .25s, visibility 0s .25s; }",
+    ".vf-cur.mv { mix-blend-mode: normal; }",   /* while the page scrolls: blending would redraw the whole screen every frame */
     ".vf-cur.txt, .vf-dot.txt { opacity: 0 !important; }",
     ".vf-box { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; --rot: 45deg; --sc: .36; transform: rotate(var(--rot)) scale(calc(var(--sc) * var(--pr, 1))); transition: transform .6s cubic-bezier(.16,1,.3,1); }",
     ".vf-box b { position: absolute; width: 20px; height: 20px; border: 0 solid currentColor; }",
@@ -42,7 +44,7 @@
     "@media (hover: none), (pointer: coarse) { .vf-cur, .vf-dot { display: none; } }"
   ].join("\n");
 
-  var root = document.documentElement, cur, dot, live = false, mode = "", x = -100, y = -100, fx = -100, fy = -100, raf = 0, last = 0, poll = 0;
+  var root = document.documentElement, cur, dot, live = false, mode = "", x = -100, y = -100, fx = -100, fy = -100, raf = 0, last = 0, poll = 0, mvT = 0;
 
   function build() {
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -94,7 +96,7 @@
     ["pointerup", "pointercancel", "dragend", "contextmenu", "blur"].forEach(function (ev) { window.addEventListener(ev, function () { cur.classList.remove("dn"); }); });
     window.addEventListener("click", function () { requestAnimationFrame(recheck); setTimeout(recheck, 400); }, true);
     window.addEventListener("keyup", function () { requestAnimationFrame(recheck); });
-    window.addEventListener("scroll", function () { if (live) requestAnimationFrame(recheck); }, { passive: true, capture: true });
+    window.addEventListener("scroll", function () { if (!live) return; if (!mvT) cur.classList.add("mv"); clearTimeout(mvT); mvT = setTimeout(function () { mvT = 0; cur.classList.remove("mv"); }, 180); requestAnimationFrame(recheck); }, { passive: true, capture: true });
     window.addEventListener("wheel", function () { if (live) requestAnimationFrame(recheck); }, { passive: true });
     document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) hide(); });
     document.documentElement.addEventListener("pointerleave", hide);
