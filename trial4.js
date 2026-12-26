@@ -25,17 +25,22 @@
 
   /* ---------- render ---------- */
   /* Johannesburg, Cape Town and Hyderabad share one pinned scene when they follow each other */
+  /* phones: every chapter's photos simply sit in the page and move with the finger, one to one. Nothing is pinned, swapped or snapped, so there is nothing to jump; the way they settle in is pure CSS (light.css, .fl-) */
+  const FLOW = matchMedia("(max-width: 860px)").matches;
+  const flow = (c) => { const n = c.photos.length, P = c.photos, full = LAYOUT[c.id] === "duo";
+    return `${full ? `<div class="fl-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>` : ""}<div class="fl">${P.map((p, i) => `<figure class="fl-i${full && !i ? " fl-first" : ""}">${full && !i ? "" : btn(p)}<figcaption class="fl-cap"><p class="cap-k">${esc(c.name)} — ${i + 1} / ${n}</p><h3 class="cap-t">${esc(p.t)}</h3>${p.story ? `<p class="cap-s">${esc(p.story)}</p>` : ""}${p.exif ? `<p class="cap-x">${esc(p.exif)}</p>` : ""}</figcaption></figure>`).join("")}</div>`; };
   const JOIN = !!(zoom && CH[2] && CH[0].photos[0].src === "sa-tower.jpg" && CH[1].id === "capetown" && CH[2].id === "india");
   const JK = JOIN && !!CH[3] && CH[3].id === "kashmir" && CH[3].photos[0].src === "kas-peaks.jpg";   /* ...and Kashmir joins on: the camera climbs out of Hyderabad through the cloud */
-  const kaScene = (c) => { const im = (k, x) => `<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /></div>`; };
-  const hyScene = (c) => `<div class="hy" id="hy" aria-hidden="true"><div class="hy-sky" id="hyK"></div><div class="hy-clip"><div class="hy-word" id="hyW">${[...c.name].map((l, i) => `<span style="--k:${i};--o:${(i * 5) % 9};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="hy-land" id="hyL">${JOIN ? `<img class="hy-tail" src="hyd-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}<img src="hyd-skyline.webp" srcset="hyd-skyline-sm.webp 1000w, hyd-skyline.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" /></div><div class="hy-foot" id="hyG"></div><div class="hy-shade" id="hyS"></div></div>`;
+  const kaScene = (c) => { const im = (k, x) => `<img ${x || ""} src="${k}.webp" srcset="${k}-sm.webp 1000w, ${k}.webp 1600w" sizes="max(100vw, 134vh)" alt="" loading="lazy" decoding="async" />`; return `<div class="hy ka" id="ka" aria-hidden="true"><div class="ka-in" id="kaI"><div class="ka-w">${im("kas-dawn", 'class="ka-dawn"')}</div><div class="hy-clip"><div class="hy-word ka-word" id="kaW">${[...c.name].map((l, i) => `<span style="--d:${Math.abs(i - (c.name.length - 1) / 2) * 80}ms"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="ka-w">${im("kas-ridge")}</div><div class="ka-w ka-day" id="kaD"><img src="${c.photos[0].src}" alt="" loading="lazy" decoding="async" /></div></div><div class="ka-veil" id="kaV"></div><img class="ka-c" id="kaA" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><img class="ka-c ka-c2" id="kaB" src="kas-cloud.webp" alt="" loading="lazy" decoding="async" /><div class="sn sn1"><i></i></div><div class="sn sn2"><i></i></div><div class="sn sn3"><i></i></div></div>`; };
+  const hyScene = (c) => `<div class="hy" id="hy" aria-hidden="true"><div class="hy-sky" id="hyK"></div>${JK ? `<div class="hy-cold" id="hyC"></div>` : ""}<div class="hy-clip"><div class="hy-word" id="hyW">${[...c.name].map((l, i) => `<span style="--k:${i};--o:${(i * 5) % 9};--t:${[-7, 5, -4, 8, -6, 4, -8, 6, -5][i % 9]}deg"><b>${esc(l)}</b></span>`).join("")}</div></div><div class="hy-land" id="hyL">${JOIN ? `<img class="hy-tail" src="hyd-tail.webp" alt="" loading="lazy" decoding="async" />` : ""}<img src="hyd-skyline.webp" srcset="hyd-skyline-sm.webp 1000w, hyd-skyline.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" />${JK ? `<img class="hy-white" id="hyN" src="hyd-snow.webp" srcset="hyd-snow-sm.webp 1000w, hyd-snow.webp 1600w" sizes="(max-width:860px) 175vw, 112vw" alt="" loading="lazy" decoding="async" />` : ""}</div><div class="hy-foot" id="hyG"></div>${JK ? `<div class="hy-frost" id="hyO"></div>` : ""}<div class="hy-shade" id="hyS"></div></div>`;
   $("#ixList").innerHTML = CH.map((c, i) => `<li style="--i:${i};--c:var(--lt-${c.id})"><a href="#${c.id}" data-i="${i}">${esc(c.name)}<span class="ix-meta">${esc(c.place)}</span></a></li>`).join("");
   $("#ixA").innerHTML = CH.map((c, i) => deco(c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
   $("#ixB").innerHTML = CH.map((c, i) => deco(c.photos[1] || c.photos[0], "ix-p" + (i ? "" : " on"))).join("");
   $("#chapters").innerHTML = CH.map((c, ci) => {
-    const ly = LAYOUT[c.id] || CYCLE[ci % CYCLE.length], n = c.photos.length, P = c.photos; let body, wrap = "pin";
+    const ly0 = LAYOUT[c.id] || CYCLE[ci % CYCLE.length], ly = FLOW && ly0 !== "street" && ly0 !== "mosaic" ? "flow" : ly0, n = c.photos.length, P = c.photos; let body, wrap = "pin";
     if (ly === "street") return `<div id="rideSlot"></div>`;   /* Machines lives inside the ride section: "Getting there" first, then the machines over the videos */
-    if (ly === "stack") body = `<div class="st-word" aria-hidden="true"><span>${esc(P[0].t)}</span></div><div class="st-pile">${P.map(btn).join("")}</div>${c.id === "nature" ? `<i class="nt-fog" aria-hidden="true"></i>` : ""}${capHTML}`;
+    if (ly === "flow") { wrap = "fl-w"; body = flow(c); }
+    else if (ly === "stack") body = `<div class="st-word" aria-hidden="true"><span>${esc(P[0].t)}</span></div><div class="st-pile">${P.map(btn).join("")}</div>${c.id === "nature" ? `<i class="nt-fog" aria-hidden="true"></i>` : ""}${capHTML}`;
     else if (ly === "wall") {
       const rows = n >= 4 && ROWS[c.id] !== 1 ? [P.filter((_, i) => i % 2 === 0), P.filter((_, i) => i % 2 === 1)] : [P];
       body = `<div class="wl-bg" aria-hidden="true"><div class="wl-ghost">${esc(c.name)}</div></div>` + rows.map((r, ri) => `<div class="wl-row${rows.length === 1 ? " solo" : ri ? " r2" : ""}">${r.map((p) => `<figure class="wl-item">${btn(p)}<figcaption><b>${esc(p.t)}</b><span>${esc(p.exif)}</span></figcaption></figure>`).join("")}</div>`).join("");
@@ -123,13 +128,13 @@
   applySS(document);
   /* ---------- images: fade in, learn real ratio ---------- */
   const FIN = { p: 0, m: null, on: null };
-  let hyF = false, hyA = 0, hyB = 0, joF = 0, joU = 0, joX = 0, hyX = 0, hyD = 0, joH = 0, ctH = 0, ctY = 0, joY0 = 0, ntH = 0;   /* height of the Nature film, re-read after every layout change */
+  let hyF = false, hyUp = 0, hyA = 0, hyB = 0, joF = 0, joU = 0, joX = 0, hyX = 0, hyD = 0, joH = 0, ctH = 0, ctY = 0, joY0 = 0, ntH = 0;   /* height of the Nature film, re-read after every layout change */
   let mT; const remeasure = () => { clearTimeout(mT); mT = setTimeout(measure, 120); };
   const loaded = (im) => { im.classList.add("ld"); const pr = im.closest(".print"); if (!pr || !im.naturalWidth || pr.closest(".in-pile")) return; const ar = im.naturalWidth / im.naturalHeight; if (Math.abs(ar - (parseFloat(pr.style.getPropertyValue("--ar")) || 1.5)) > 0.02) { pr.style.setProperty("--ar", ar.toFixed(3)); remeasure(); } };
   $$("main img").forEach((im) => { if (im.complete && im.naturalWidth) loaded(im); else { im.addEventListener("load", () => loaded(im), { once: true }); im.addEventListener("error", () => im.classList.add("ld"), { once: true }); } });
 
   /* ---------- measuring ---------- */
-  const LYS = $$(".ly:not(.ly-street)").map((el) => { const type = el.dataset.ly; return { el, type, c: CH[+el.dataset.ci], items: $$(type === "column" ? ".cl-it" : type === "split" ? ".sl-img" : type === "duo" ? ".du-bg button,.du-pr" : ".print", el), rows: $$(".wl-row", el).map((r) => ({ el: r, over: 0 })), ghost: $(".wl-ghost", el), cap: $(".cap", el), nav: $$("[data-go]", el), col: $(".cl-col", el), cols: $$(".ms-col", el), word: $(".st-word span", el), num: $(".du-num", el), ticks: $$(".du-ticks b", el), cs: [], sp: 0, ci: -1 }; });
+  const LYS = $$(".ly:not(.ly-street):not(.ly-flow)").map((el) => { const type = el.dataset.ly; return { el, type, c: CH[+el.dataset.ci], items: $$(type === "column" ? ".cl-it" : type === "split" ? ".sl-img" : type === "duo" ? ".du-bg button,.du-pr" : ".print", el), rows: $$(".wl-row", el).map((r) => ({ el: r, over: 0 })), ghost: $(".wl-ghost", el), cap: $(".cap", el), nav: $$("[data-go]", el), col: $(".cl-col", el), cols: $$(".ms-col", el), word: $(".st-word span", el), num: $(".du-num", el), ticks: $$(".du-ticks b", el), cs: [], sp: 0, ci: -1 }; });
   var measure = function () {
     const vw = innerWidth, vh = innerHeight; if (!vw || !vh) return;
     $$("[data-fit]").forEach((el) => { const s = el.firstElementChild; el.style.fontSize = "100px"; const w = s.offsetWidth, av = el.clientWidth * (+el.dataset.fit || 100) / 100; if (w) el.style.fontSize = Math.min(100 * av / w, vw * 0.3, vh * 0.42).toFixed(1) + "px"; });
@@ -149,7 +154,7 @@
   const measureStreet = () => { if (!ST || ST.v !== "reel") return; ST.over = Math.max(0, ST.row.scrollWidth - innerWidth); if (ST.over < 4) ST.row.style.marginInline = "auto"; else ST.row.style.marginInline = ""; ST.sc.style.height = `calc(100svh + ${Math.round(ST.over)}px)`; };
   const _m = measure; measure = function () { _m(); measureStreet(); ntH = 0; hyF = false; joF = 0; FIN.m = null; if (typeof frame === "function") frame.dirty = true; };
   let lastW = innerWidth;
-  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
+  measure(); addEventListener("resize", () => { if (mobQ.matches && innerWidth === lastW) return; lastW = innerWidth; frame.zh = 0; SVH = svhProbe.offsetHeight || innerHeight; remeasure(); }); addEventListener("load", measure);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) remeasure(); });
   if (window.ResizeObserver) new ResizeObserver(remeasure).observe(document.documentElement);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -176,6 +181,7 @@
   /* the moving rows only run while the closing screen is near; tabbing into it brings the finished layout up */
   new IntersectionObserver((es) => es.forEach((e) => ctS.classList.toggle("run", e.isIntersecting)), { rootMargin: "60% 0px" }).observe(ctS);
   ctS.addEventListener("focusin", (e) => { if (FIN.p < 0.95 && e.target.matches(":focus-visible")) scrollTo(0, finEnd()); });
+  const KO = 1.05, hyC = $("#hyC"), hyN = $("#hyN"), hyO = $("#hyO"), snE = $$(".ka .sn"), SNT = [380, 560, 760], SNK = [0.55, 0.95, 1.5];
   const kaEl = $("#ka"), kaSec = kaEl && $(".ch-ka"), kaLy = kaSec && $(".ly", kaSec), kaI = $("#kaI"), kaD = $("#kaD"), kaV = $("#kaV"), kaA = $("#kaA"), kaB = $("#kaB"), kaM = $("#kaM"), kaCap = kaLy && $(".cap", kaLy), hyCap = $(".ch-hj .cap"), joMo = $("#joMo");
   const hyEl = $("#hy"), hySec = hyEl && $(".ch-hy:not(.ch-jo)"), hyK = $("#hyK"), hyG = $("#hyG"), hyJ = !!$(".ch-hj"), hyLy = hySec && $(".ly", hySec), hyW = $("#hyW"), hyL = $("#hyL"), hyS = $("#hyS"), hyM = $(".ch-hy:not(.ch-jo) .hy-meta");
   const joEl = $("#jo"), joSec = joEl && $(".ch-jo"), joLy = joSec && $(".ly", joSec), joW = $("#joW"), joK = $("#joK"), joC = $("#joC"), joB = $("#joB"), joD = $("#joD"), joS = $("#joS"), joM = $("#joM"), joN = $("#joN"), joA = $("#joA"), joL = $("#joL"), ctD = $("#ctD"), ctNi = $("#ctN"), joAm = $("#joH"), joV = $("#joV"), joCap = joLy && $(".cap", joLy), ctT = $("#ctT"), ctSc = ctT && $(".ch-ct"), ctLy = ctSc && $(".ly", ctSc), ctW = $("#ctW"), ctG = $("#ctG"), ctMt = $("#ctM");
@@ -231,7 +237,7 @@
           ST.y = snap || ST.y == null ? tgt : ST.y + (tgt - ST.y) * k; ST.prev.style.transform = `translate3d(0,${ST.y.toFixed(1)}px,0)`;
         } else if (ST.v === "reel") {
           const q = prog(ST.sc, vh); ST.sp += (q.p - ST.sp) * k; ST.row.style.transform = `translate3d(${(-ST.sp * ST.over).toFixed(1)}px,0,0)`;
-        } else if (ST.v === "machines" && ST.mrows.length) {
+        } else if (ST.v === "machines" && ST.mrows.length && !FLOW) {
           /* each machine gets a full screen: the frame rises and straightens as it arrives, its name sweeps through behind it, the one before sinks and darkens */
           ST.mrows.forEach((row, i) => {
             const t = row._t || (row._t = { w: row.querySelector(".mx-word span"), ph: row.querySelector(".mx-ph"), m: row.querySelector(".mx-meta") }), nx = ST.mrows[i + 1], top = rect(row).top;
@@ -267,13 +273,13 @@
       if (zF) {
         const e2 = eio(clamp((p - 0.32) / 0.16)), lz = eio(clamp((p - 0.42) / 0.18)), e3 = eio(clamp((p - 0.65) / 0.27)), e4 = ease(clamp((p - 0.84) / 0.14));
         zF.style.clipPath = e2 >= 1 ? "none" : `inset(${((1 - e2) * 100).toFixed(2)}% 0 0 0)`;
-        const tw = Math.min(vw * (mob ? 0.56 : 0.26), 380, vh * 0.62), th = tw / 1.5, cy = vh * 0.4, iT = (cy - th / 2) * (1 - e3), iB = (vh - cy - th / 2) * (1 - e3), iX = (vw - tw) / 2 * (1 - e3);
+        const tw = Math.min(vw * (mob ? 0.56 : 0.26), 380, vh * 0.62), th = tw / 1.5, cy = vh * 0.4, iT = (cy - th / 2) * (1 - e3), zh = mob ? (frame.zh || (frame.zh = zF.offsetHeight)) : vh, iB = (zh - cy - th / 2) * (1 - e3), iX = (vw - tw) / 2 * (1 - e3);
         zN.style.clipPath = e3 >= 1 ? "none" : `inset(${iT.toFixed(1)}px ${iX.toFixed(1)}px ${iB.toFixed(1)}px ${iX.toFixed(1)}px round ${((1 - e3) * 2).toFixed(1)}px)`;
         /* the lens: the window first shows the whole view, then zooms in on the tower while the focal length counts up from the last photo's to this one's; the corners lock, and it opens */
         const z0 = zMm ? Math.max(tw / vw, th / (vh * 0.8)) * 1.03 : 1.18; zN.firstElementChild.style.transform = `scale(${(z0 * Math.pow(1.18 / z0, lz) * (1 - e3) + e3).toFixed(4)})`;
         if (zMm) {
           const mmv = String(Math.round(zF0 * Math.pow(zF1 / zF0, lz))); if (zMm.textContent !== mmv) zMm.textContent = mmv;
-          const o = 14 + (1 - lz) * 20, L = iX - o, Tp = iT - o, R = vw - iX + o, B = vh - iB + o, lock = lz >= 1 ? "1" : "0"; if (zAf.dataset.ok !== lock) zAf.dataset.ok = lock;
+          const o = 14 + (1 - lz) * 20, L = iX - o, Tp = iT - o, R = vw - iX + o, B = zh - iB + o, lock = lz >= 1 ? "1" : "0"; if (zAf.dataset.ok !== lock) zAf.dataset.ok = lock;
           zCn.forEach((el, i) => { el.style.transform = `translate3d(${(i % 2 ? R - el._w : L).toFixed(1)}px,${(i > 1 ? B - el._w : Tp).toFixed(1)}px,0)`; });
           zAf.style.opacity = (eio(clamp((p - 0.4) / 0.08)) * clamp(1 - e3 * 1.6)).toFixed(3);
         }
@@ -286,7 +292,7 @@
     /* Johannesburg and Cape Town are one shot on one pinned scene. t counts screens into Johannesburg, c screens into Cape Town (it starts at -1, as the last Johannesburg photo leaves). */
     if (joSec) { const r = rect(joSec), endB = ctLy ? rect(ctLy).bottom : r.bottom, h = hyJ ? -rect(hySec).top / vh : -9, on = r.top <= 1 && endB > (hyJ ? 1 : -vh * 0.2);
       const pan = eio(clamp((h + 0.9) / 0.9)), amb = eio(clamp((h + 0.84) / 0.62)), leave = eio(clamp((h + 0.96) / 0.42));   /* h counts screens into Hyderabad: the ground slides sideways while the sky warms */
-      if (hyJ) { const o2 = h > -0.9 && (kaSec ? rect(kaSec).top > vh * 0.42 : rect(hySec).bottom > -vh * 0.2) ? "1" : "0"; if (hyEl.dataset.on !== o2) hyEl.dataset.on = o2; const fin = h >= -0.002; hyX = (1 - pan) * hyD; if (hyK._f !== fin) { hyK._f = fin; hyK.style.opacity = fin ? "1" : "0"; } const pg = pan.toFixed(3); if (hyG._o !== pg) { hyG._o = pg; hyG.style.opacity = pg; } } if (joEl.dataset.on !== (on ? "1" : "0")) joEl.dataset.on = on ? "1" : "0";   /* takes over from the zoom at the very frame they match */
+      if (hyJ) { const o2 = h > -0.9 && (kaSec ? rect(kaSec).top > vh * (0.42 - KO) : rect(hySec).bottom > -vh * 0.2) ? "1" : "0"; if (hyEl.dataset.on !== o2) hyEl.dataset.on = o2; const fin = h >= -0.002; hyX = (1 - pan) * hyD; if (hyK._f !== fin) { hyK._f = fin; hyK.style.opacity = fin ? "1" : "0"; } const pg = pan.toFixed(3); if (hyG._o !== pg) { hyG._o = pg; hyG.style.opacity = pg; } } if (joEl.dataset.on !== (on ? "1" : "0")) joEl.dataset.on = on ? "1" : "0";   /* takes over from the zoom at the very frame they match */
       if (on || snap) {
         const op = (el, v) => { v = v < 0.004 ? "0" : v > 0.996 ? "1" : v.toFixed(3); if (el._o !== v) { el._o = v; el.style.opacity = v; el.style.visibility = v === "0" ? "hidden" : ""; } };   /* layers that cannot be seen are not drawn */
         if (!joF) {
@@ -325,19 +331,25 @@
         op(joS, Math.max(dn, dc) * (1 - amb)); op(joM, clamp((t - 0.4) / 0.3) * clamp((lt / vh - 1) / 0.14));
       }
     }
-    if (hySec) { const r = rect(hySec); if (r.bottom > -vh * 0.2 && r.top < vh * 1.2) {
+    if (hySec) { const r = rect(hySec); if (r.bottom > -vh * (kaSec ? 0.8 : 0.2) && r.top < vh * 1.2) {
       if (!hyF) { hyF = true; /* computers: the city waits low enough to leave the whole sky to the name, then rises once the letters fall */
         hyA = mob ? vh * 0.17 : clamp((hyW.offsetTop + hyW.offsetHeight * 0.97 - hyL.offsetTop) / vh, 0.17, 0.62) * vh; hyB = mob ? 0 : Math.max(0, vh * 0.16 - hyL.offsetTop);
+        hyUp = Math.max(0, vh * 0.08 - (hyL.offsetTop - hyL.offsetHeight * 0.21 + hyB + vh * 0.045));   /* short screens: how far to tilt up so the domes are in the picture when it snows */
         hyW.style.setProperty("--fall", Math.round(hyL.offsetTop + hyL.offsetHeight * 0.74 + hyA - hyW.offsetTop) + "px"); }   /* how far a letter must drop to be hidden behind the lowest roof */
       const lt = rect(hyLy).top, run = rect(hyLy).height - vh, up = eio(clamp((vh * 1.3 - lt) / (vh * 0.95))), q = clamp(-lt / run), dn = clamp(1 - lt / (vh * 0.75));
       const st = r.top < vh * (hyJ ? (mob ? 0.04 : -0.1) : mob ? 0.42 : -0.14) ? (lt < vh * 1.14 ? "fall" : "show") : ""; if (hyEl.dataset.s !== st) hyEl.dataset.s = st;
       hyL.style.transform = `translate3d(calc(-50% + ${(hyX - pmx * 10).toFixed(1)}px),${(hyB + (1 - up) * (hyA - hyB) + q * vh * 0.045).toFixed(1)}px,0) scale(${(1 + up * 0.03 + q * 0.13).toFixed(4)})`;
-      const v = kaSec ? -rect(kaSec).top / vh : -9, climb = eio(clamp((v + 0.96) / 0.62));   /* leaving for Kashmir: the city falls away below */
-      if (climb > 0) { hyL.style.transform = `translate3d(calc(-50% + ${(-pmx * 10).toFixed(1)}px),${(hyB + q * vh * 0.045 + climb * vh * 1.05).toFixed(1)}px,0) scale(${(1.16 - climb * 0.1).toFixed(4)})`; if (hyCap) hyCap.style.opacity = clamp(1 - (v + 0.97) / 0.25).toFixed(3); hyCap._k = 1; } else if (hyCap && hyCap._k) { hyCap._k = 0; hyCap.style.opacity = ""; }
-      hyS.style.opacity = (dn * (1 - eio(clamp((v + 0.96) / 0.4)) * 0.7)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh + 0.12) / 0.2) : 1)).toFixed(3);
+      /* the last photo leaves, the warmth drains out of the sky, snow settles on the domes while the windows stay lit; then the camera lifts off and the city falls away below */
+      const w = kaSec ? -rect(kaSec).top / vh : -9, cold = eio(clamp((w + 0.95) / 0.72)), white = eio(clamp((w + 0.56) / 0.66)), climb = eio(clamp((w - KO + 0.96) / 0.76));
+      if (hyC) {
+        if (cold > 0) { hyL.style.transform = `translate3d(calc(-50% + ${(-pmx * 10).toFixed(1)}px),${(hyB + q * vh * 0.045 + cold * hyUp + climb * vh * 1.05).toFixed(1)}px,0) scale(${(1.16 + cold * 0.02 + white * 0.03 - climb * 0.1).toFixed(4)})`; }
+        const cs = cold.toFixed(3), ws = white.toFixed(3); if (hyC._o !== cs) { hyC._o = cs; hyC.style.opacity = hyO.style.opacity = cs; } if (hyN._o !== ws) { hyN._o = ws; hyN.style.opacity = ws; hyN.style.visibility = white > 0 ? "visible" : "hidden"; }
+        if (hyCap) { const co = w > -0.98 ? clamp(1 - (w + 0.97) / 0.25).toFixed(3) : ""; if (hyCap._o !== co) { hyCap._o = co; hyCap.style.opacity = co; } }
+      }
+      hyS.style.opacity = (dn * (1 - cold * 0.92)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh + 0.12) / 0.2) : 1)).toFixed(3);
     } }
     /* Kashmir: up through the cloud, out above the peaks before dawn. The name stands behind the ridge, then the sun comes up into the real photo and the chapter carries straight on from it. */
-    if (kaSec) { const v = -rect(kaSec).top / vh, cl = rect(kaLy).top / vh, on = v > -0.9 && cl > -0.02; const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
+    if (kaSec) { const w = -rect(kaSec).top / vh, v = w - KO, cl = rect(kaLy).top / vh, on = w > -0.9 && cl > -0.02; const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
       const live = cl <= 0.001 ? "1" : "0"; if (kaSec.dataset.live !== live) kaSec.dataset.live = live;   /* the photo pages take over on the frame where both look the same */
       if (kaCap) { const oc = clamp(-cl / 0.1).toFixed(3); if (kaCap._o !== oc) { kaCap._o = oc; kaCap.style.opacity = oc; } }
       if (on) {
@@ -346,6 +358,9 @@
         kaV.style.opacity = veil.toFixed(3);
         const c1 = clamp((v + 0.9) / 0.95), c2 = clamp((v + 0.8) / 0.95), fo = (x) => clamp(x * 6) * clamp((1 - x) * 5);
         kaA.style.transform = `translate3d(0,${(-90 + c1 * 215).toFixed(2)}svh,0)`; kaA.style.opacity = fo(c1).toFixed(3); kaB.style.transform = `translate3d(0,${(-105 + c2 * 240).toFixed(2)}svh,0) scaleX(-1)`; kaB.style.opacity = fo(c2).toFixed(3);
+        /* snow: three depths. The falling itself is CSS, so it never waits for script; here it only thickens, and streams past as the camera climbs through it */
+        const up2 = eio(clamp((v + 0.96) / 0.76)), rush = Math.sin(Math.PI * clamp((v + 0.96) / 0.9)), sn = eio(clamp((w + 0.84) / 0.6)) * (1 - clamp((v + 0.3) / 0.5) * 0.45) * (1 - eio(clamp((1.2 - cl) / 0.8)));
+        snE.forEach((el, i) => { const o2 = sn.toFixed(3); if (el._o !== o2) { el._o = o2; el.style.opacity = o2; el.style.visibility = sn > 0.004 ? "visible" : "hidden"; } el.style.transform = `scaleY(${(1 + rush * (0.5 + i * 0.45)).toFixed(3)}) translate3d(0,${((up2 * vh * SNK[i]) % SNT[i]).toFixed(1)}px,0)`; });
         const drop = mob ? 0.1 : 0.15; kaI.style.transform = `translate3d(0,${((drop * (1 - day) + (1 - up) * 0.16) * vh).toFixed(1)}px,0) scale(${(1.03 + (1 - up) * 0.07).toFixed(4)})`;
         kaD.style.opacity = day.toFixed(3); kaD.style.visibility = day > 0 ? "visible" : "hidden";
         const st = v > -0.03 ? (cl > 0.98 ? "show" : "gone") : ""; if (kaEl.dataset.s !== st) kaEl.dataset.s = st;
@@ -364,7 +379,7 @@
       /* opens like a film gate: a thin slit appears the moment the section enters, then widens to full screen as it pins */
       const enter = clamp(1 - r.top / vh), p = clamp(-r.top / Math.max(1, r.height - vh));
       /* click-in: once a third of the section is on screen it snaps into place and the gate opens on its own (timed, not scroll-linked) */
-      const down = scrollY > (RD.y ?? scrollY); RD.y = scrollY;
+      const down = sy > (RD.y ?? sy); RD.y = sy;
       if (enter > 0.3 && !RD.tg) { RD.tg = 1; rdS.classList.add("open"); if (r.top < -vh * 0.5) RD.o = 1;   /* landed mid-section (reload / jump): start fully open */ if (!mob && down && r.top > 2 && r.top < vh * 0.75 && performance.now() > (RD.noSnap || 0)) scrollTo({ top: r.top + scrollY, behavior: reduce ? "auto" : "smooth" }); }
       else if (enter < 0.12 && RD.tg) { RD.tg = 0; rdS.classList.remove("open"); }
       /* two-stage film gate over ~2.6s: a thin slit (a light streak runs through it) → widens to a cinema letterbox and holds → opens to full frame */
@@ -380,9 +395,9 @@
       const hu = clamp((o - 0.86) / 0.14), c = clamp((o - 0.9) / 0.1);
       if (rdHud) rdHud.style.opacity = hu.toFixed(3);
       /* when the machines start rising over the footage: dim it a touch and clear the caption out of their way */
-      const m0 = ST && ST.mrows && ST.mrows[0], away = m0 ? clamp(1 - rect(m0).top / (vh * 0.7)) : 0;
+      const m0 = ST && ST.mrows && ST.mrows[0], away = m0 ? clamp((mob ? 1.45 : 1) - rect(m0).top / (vh * (mob ? 0.8 : 0.7))) : 0;
       rdS.style.setProperty("--mxd", (away * 0.32).toFixed(3));
-      rdCopy.style.opacity = (c * (1 - away)).toFixed(3); rdCopy.style.transform = `translate3d(0,${((1 - c) * 30).toFixed(1)}px,0)`;
+      rdCopy.style.opacity = (c * (1 - away)).toFixed(3); if (reduce) rdCopy.style.setProperty("--rc", (1 - away).toFixed(2)); rdCopy.style.transform = `translate3d(0,${((1 - c) * 30).toFixed(1)}px,0)`;
       rdWin.style.opacity = (1 - clamp((p - 0.88) / 0.12) * 0.85).toFixed(3);
       if (RD.playing) {
         const el = t - RD.cutAt;
@@ -581,14 +596,14 @@
   /* ---------- in-page links: dip to black, jump, return ---------- */
   const veil = $("#veil");
   const byHash = (h) => { const id = decodeURIComponent((h || "").replace(/^#/, "")); return id ? document.getElementById(id) : null; };
-  const goTo = (tgt) => { wake(); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 : ntSec && tgt === ntSec ? 0.58 : 0);
+  const goTo = (tgt) => { wake(); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 + KO : ntSec && tgt === ntSec ? 0.58 : 0);
     if (nm) {   /* phones: land exactly on the chapter's name, and stay on it while photos above finish loading and shift the page (until the first touch) */
-      const end = performance.now() + 1100; frame.hold = true; root.classList.remove("snap"); snap = true;
-      const stop = () => { if (!frame.hold) return; frame.hold = false; removeEventListener("touchstart", stop); removeEventListener("wheel", stop); if ($("#snaps i")) root.classList.add("snap"); };
+      const end = performance.now() + 1100; frame.hold = true; snap = true;
+      const stop = () => { if (!frame.hold) return; frame.hold = false; removeEventListener("touchstart", stop); removeEventListener("wheel", stop); };
       const keep = () => { if (!frame.hold) return; const y = Math.round(tgt === ctS ? finEnd() : tgt.getBoundingClientRect().top + scrollY + SVH * nm); if (Math.abs(scrollY - y) > 1) { scrollTo(0, y); frame.dirty = true; } if (performance.now() < end) requestAnimationFrame(keep); else stop(); };
       addEventListener("touchstart", stop, { passive: true }); addEventListener("wheel", stop, { passive: true }); keep(); return;
     }
-    const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight + (tgt === joSec ? Math.round(VH() * 0.86) : 0) : tgt.getBoundingClientRect().top + scrollY + (tgt === hySec && !mobQ.matches ? innerHeight * 0.34   : kaSec && tgt === kaSec ? Math.round(innerHeight * 0.3) : ctSc && tgt === ctSc ? Math.round(VH() * (mobQ.matches ? 0.12 : 0.3)) : 0)); snap = true; };
+    const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight + (tgt === joSec ? Math.round(VH() * 0.86) : 0) : tgt.getBoundingClientRect().top + scrollY + (tgt === hySec && !mobQ.matches ? innerHeight * 0.34   : kaSec && tgt === kaSec ? Math.round(innerHeight * (0.3 + KO)) : ctSc && tgt === ctSc ? Math.round(VH() * (mobQ.matches ? 0.12 : 0.3)) : 0)); snap = true; };
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]'); if (!a) return; const tgt = byHash(a.getAttribute("href")); if (!tgt) return;
     e.preventDefault(); const go = () => goTo(tgt);
@@ -622,48 +637,11 @@
 
   const root = document.documentElement;
 
-  /* ---------- phones: native snap points, one photo per swipe ----------
-     Scrolling stays 100% native (the browser's own touch scrolling runs off the main thread, so it never stutters).
-     Invisible markers sit at every photo position inside each chapter; the browser itself settles onto the nearest one
-     and never flies past one in a single fling (scroll-snap-stop). Between chapters a tall marker covers the free stretch,
-     so those parts scroll freely. No script ever moves the page. */
-  if (mobQ.matches && !reduce && window.CSS && CSS.supports("scroll-snap-type", "y mandatory")) {
-    const box = document.createElement("div"); box.id = "snaps"; box.setAttribute("aria-hidden", "true"); document.body.appendChild(box);
-    let sig = "";
-    const build = () => {
-      if (!mobQ.matches) { root.classList.remove("snap"); box.innerHTML = ""; sig = ""; return; }
-      const vh = SVH, g = [], abs = (el) => el.getBoundingClientRect().top + scrollY;
-      const H = $("#hero"); if (H) g.push([0, Math.round((H.offsetHeight - vh) * 0.97)]);
-      const Z = $("#zoom"); if (Z && Z.offsetHeight > vh) { const zt = abs(Z), zr = Z.offsetHeight - vh; g.push([0, zMm ? 0.62 : 0.5, 1].map((f) => Math.round(zt + zr * f))); }
-      LYS.forEach((L) => {
-        if (L.type === "mosaic") return;
-        const n = L.type === "wall" ? $$(".print", L.el).length || L.items.length : L.items.length, top = abs(L.el), run = L.el.offsetHeight - vh;
-        if (n > 1 && run > 0) g.push(Array.from({ length: n }, (_, i) => Math.round(top + run * i / (n - 1))));
-      });
-      if (joSec) { const y = Math.round(abs(joSec) + vh * 0.86); g.push([-Math.round(abs(joSec) + vh * 0.43), y, -Math.round(y + (abs(joLy) - y) * 0.31), -Math.round(y + (abs(joLy) - y) * 0.65)]); }   /* the name, then a soft rest once the letters have dropped (a gentle swipe never springs back; a normal one goes through) */
-      if (ctSc) { const y = Math.round(abs(ctSc) + vh * 0.12); g.push([-Math.round(abs(ctSc) - vh * 0.34), y, -Math.round(y + (abs(ctLy) - y) * 0.31), -Math.round(y + (abs(ctLy) - y) * 0.65)]); }
-      if (hySec) { const y = Math.round(abs(hySec) + vh * 0.36); g.push([...(hyJ ? [-Math.round(abs(hySec) - vh * 0.34)] : []), y, -Math.round(y + (abs(hyLy) - y) * 0.31), -Math.round(y + (abs(hyLy) - y) * 0.65)]); }   /* the name over the skyline */
-      if (kaSec) { const y = Math.round(abs(kaSec) + vh * 0.16); g.push([-Math.round(abs(kaSec) - vh * 0.64), -Math.round(abs(kaSec) - vh * 0.28), y, -Math.round(y + (abs(kaLy) - y) * 0.31), -Math.round(y + (abs(kaLy) - y) * 0.65)]); }
-      const lt = $("#spectrum.lt"); if (lt && lt.offsetHeight > vh * 1.5) { const y = abs(lt), r = lt.offsetHeight - vh; g.push([-Math.round(y - vh * 0.42), ...[0.02, 0.14, -0.27, -0.4, 0.53, -0.655, -0.78, 0.9, -1].map((f) => Math.sign(f) * Math.round(y + r * Math.abs(f)))]); }
-      if (ntSec) g.push([Math.round(abs(ntSec) + vh * 0.58)]);   /* the name, fully risen */
-      const mx = $(".mx"), rows = mx ? $$(".mx-row", mx) : [];
-      if (rows.length > 1) { const top = abs(mx), h = rows[0].offsetHeight; g.push(rows.map((_, i) => Math.round(top + i * h))); }
-      const end = Math.floor(ctS.getBoundingClientRect().bottom + scrollY - vh)   /* the real page bottom: scrollHeight would count these markers themselves */;
-      g.sort((x, y) => Math.abs(x[0]) - Math.abs(y[0]));
-      const out = []; let last = -1e9;
-      g.forEach((T) => {
-        const soft = new Set(T.filter((y) => y < 0).map((y) => -y)); T = T.map(Math.abs).filter((y) => y > last + 2 && y <= end); if (!T.length) return;
-        if (last > -1e9 && T[0] - last > vh * 0.9) out.push(`<i style="top:${last}px;height:calc(${T[0] - last}px + 100vh)"></i>`);   /* free stretch */
-        T.forEach((y) => out.push(`<i${soft.has(y) ? "" : ' class="st"'} style="top:${y}px"></i>`)); last = T[T.length - 1];
-      });
-      if (last > -1e9 && end - last > 2) out.push(`<i style="top:${last}px;height:${end - last + vh}px"></i>`);   /* ends exactly at the page bottom (never grows it) */
-      const html = out.join(""); if (html !== sig) { sig = html; box.innerHTML = html; }
-      if (!frame.hold) root.classList.add("snap");
-    };
-    let bT; const later = () => { clearTimeout(bT); bT = setTimeout(build, 250); };
-    const _m2 = measure; measure = function () { _m2(); later(); };
-    addEventListener("load", later); later();
-  }
+  /* ---------- phones: scrolling is the browser's own, start to finish. No snap points, no script that moves the page. ----------
+     Moving parts get their own graphics layer, but only in the sections on screen, so memory stays low. */
+  if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("gpu", e.isIntersecting)), { rootMargin: "30% 0px" }); [hero, zoom, ntSec, rdS, ctS, $("#spectrum")].forEach((e) => e && io.observe(e)); }
+
+  if (FLOW && !reduce && "IntersectionObserver" in window) { root.classList.add("flj"); const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -9% 0px" }); $$(".fl-i").forEach((el) => io.observe(el)); }
 
   /* ---------- intro ---------- */
   /* the loader plays on every fresh visit; coming back from the Full Gallery goes straight in */
