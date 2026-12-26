@@ -119,7 +119,7 @@
 .hy-word b{transition:transform .7s var(--e-out)}
 [data-s=fall] .hy-word b{transform:rotate(var(--t));transition:transform .85s cubic-bezier(.45,0,.8,.6) calc(var(--o)*75ms)}
 .hy-land{position:absolute;left:50%;bottom:calc(-9*var(--s,1svh));width:max(108vw,calc(132*var(--s,1svh)));height:auto;transform:translate3d(-50%,0,0);transform-origin:50% 100%;pointer-events:none}
-.hy-land img{display:block;width:100%;height:auto}
+.hy-land :is(img,canvas){display:block;width:100%;height:auto}
 .hy-land .hy-tail{position:absolute;right:99.9%;bottom:0;width:30%;height:100%}
 .jc .hy:not(.jo){visibility:hidden}
 .jc .hy:not(.jo)[data-on="1"]{visibility:visible}
@@ -154,13 +154,13 @@
 #joB,#joL,#joN,#ctD,.hy-sky,.jo .hy-shade{will-change:opacity}
 .hy-land{will-change:transform}
 .jo-w{--w:max(100vw,calc(149.96*var(--s,1svh)));position:absolute;left:50%;top:calc((calc(100*var(--s,1svh)) - var(--w)*.666875)/2);width:var(--w);height:calc(var(--w)*.666875);transform:translate3d(-50%,0,0)}
-.jo-w img{position:absolute;left:0;bottom:0;width:100%;height:auto}
+.jo-w :is(img,canvas){position:absolute;left:0;bottom:0;width:100%;height:auto}
 .jo-sky{transform-origin:50% 40%}
 .jo-sky img{height:160%}
 .jo-city{transform-origin:50% 100%}
 .jo-dusk{position:absolute;inset:0;opacity:0;background:linear-gradient(to bottom,rgba(6,14,19,.72) 0,rgba(6,14,19,.1) 30%,transparent 46%,rgba(70,128,138,.2) 86%)}
 .jo-cloud{position:absolute;left:-14%;right:-14%;top:0;height:min(calc(34*var(--s,1svh)),30vw);opacity:0}
-.jo-cloud img{width:100%;height:100%;animation:cloud 46s ease-in-out infinite alternate}
+.jo-cloud :is(img,canvas){width:100%;height:100%;animation:cloud 46s ease-in-out infinite alternate}
 @keyframes cloud{from{transform:translate3d(-5%,0,0)}to{transform:translate3d(6%,0,0)}}
 .jo-word{font-size:min(16.1vw,calc(40*var(--s,1svh)))}
 /* in: the letters come forward out of the cloud, middle first. out: a small lift, then gravity */
@@ -178,7 +178,7 @@
 #capetown .wl-bg{display:none}
 .cp-glow{position:absolute;inset:0;opacity:0;background:radial-gradient(70% 46% at 58% 56%,rgba(120,196,184,.34),rgba(84,158,156,.14) 55%,transparent)}
 .cp-m{--w:max(104vw,calc(176*var(--s,1svh)));position:absolute;left:calc(50% - var(--w)*.52);top:calc(41*var(--s,1svh));width:var(--w);height:calc(var(--w)*.341);transform-origin:52% 60%}
-.cp-m img{position:absolute;inset:0;width:100%;height:100%}
+.cp-m :is(img,canvas){position:absolute;inset:0;width:100%;height:100%}
 .cp-m::after{content:"";position:absolute;left:0;right:0;top:99%;height:calc(100*var(--s,1svh));background:#0a1518}
 .cp-m .cp-tail{left:99.9%;right:auto;width:34%}
 .cp-l{opacity:0;transition:opacity .9s ease-out}
@@ -198,13 +198,13 @@
 .jo .hy-shade{background:linear-gradient(to top,var(--bg) 10%,rgba(6,13,17,.78) 42%,rgba(6,13,17,.52))}
 .jo-head.ch-head{height:calc(218*var(--s,1svh));padding-top:86px}
 .jo-cloud{left:-60%;right:-60%;height:calc(20*var(--s,1svh))}
-.jo-cloud img{animation:none}   /* phones: the cloud only moves with the scroll, so nothing redraws while you read */
+.jo-cloud :is(img,canvas){animation:none}   /* phones: the cloud only moves with the scroll, so nothing redraws while you read */
 .cp-head.ch-head{height:calc(152*var(--s,1svh));padding-top:86px}
 .cp-m{--w:240vw;left:calc(50% - var(--w)*.64);top:calc(50*var(--s,1svh))}
 .cp-word{top:calc(38*var(--s,1svh));font-size:22vw}
 }
 @media (max-width:950px) and (orientation:landscape){.cp-m{--w:max(112vw,calc(176*var(--s,1svh)));left:calc(50% - var(--w)*.52);top:calc(52*var(--s,1svh))}.cp-word{top:calc(28*var(--s,1svh));font-size:min(20vw,calc(42*var(--s,1svh)))}.jo-cloud{left:-14%;right:-14%}}
-@media (prefers-reduced-motion:reduce){.jo-cloud img{animation:none}.hy.jo .jo-w,.hy.jo .cp-l,.hy.jo .cp-word span,.hy.jo .cp-word b,.hy.jo .jo-word span,.hy.jo .jo-word b{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.jo-cloud :is(img,canvas){animation:none}.hy.jo .jo-w,.hy.jo .cp-l,.hy.jo .cp-word span,.hy.jo .cp-word b,.hy.jo .jo-word span,.hy.jo .jo-word b{transition:none!important}}
 
 .eq video{filter:none}
 .eq::after{background:linear-gradient(90deg,rgba(6,6,6,.9),rgba(6,6,6,.68) 60%,rgba(6,6,6,.38))}
@@ -215,7 +215,7 @@
 .ka-in{position:absolute;left:0;right:0;top:0;height:calc(100*var(--s,1svh));visibility:hidden;will-change:transform}
 .ka[data-seen="1"] .ka-in{visibility:visible}
 .ka-w{--w:max(100vw,calc(133.334*var(--s,1svh)));position:absolute;left:calc(50% - var(--w)/2);top:calc((calc(100*var(--s,1svh)) - var(--w)*.75)/2);width:var(--w);height:calc(var(--w)*.75)}
-.ka-w img{position:absolute;left:0;bottom:0;width:100%;height:100%}
+.ka-w :is(img,canvas){position:absolute;left:0;bottom:0;width:100%;height:100%}
 .ka-w .ka-dawn{height:124%}
 .ka-day{opacity:0;will-change:opacity}
 .ka .hy-clip{overflow:visible}
@@ -365,7 +365,7 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 .rd-copy{margin-bottom:calc(calc(100*var(--l,1lvh)) - calc(100*var(--s,1svh)))}
 /* graphics layers, only for what moves and only while it is on screen */
 .gpu :is(.hero-bg,.hero-word,.fp,.zm-win>img,.zm-next>img,.nt-w,.nt-word span,.nt-shade,.rd-in,.rd-big span,.lt-i,.lt-ring,.lt-glow,.lt-mid),
-[data-on="1"] :is(.jo-w,.jo-w img,.jo-dusk,.jo-cloud,.cp-m,.cp-m>img,.cp-glow,.hy-sky,.hy-shade,.hy-land,.hy-cold,.hy-frost,.hy-white,.ka-in,.ka-day,.ka-veil,.ka-c,.sn){will-change:transform,opacity!important}
+[data-on="1"] :is(.jo-w,.jo-w :is(img,canvas),.jo-dusk,.jo-cloud,.cp-m,.cp-m>:is(img,canvas),.cp-glow,.hy-sky,.hy-shade,.hy-land,.hy-cold,.hy-frost,.hy-white,.ka-in,.ka-day,.ka-veil,.ka-c,.sn){will-change:transform,opacity!important}
 }
 @media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){
 .jo-w{--w:max(100vw,calc(149.96*var(--l,1lvh)));top:calc((calc(100*var(--l,1lvh)) - var(--w)*.666875)/2)}
@@ -409,3 +409,6 @@ html.lp-on .vf-cur,html.lp-on .vf-dot{opacity:0!important}
 @media (max-height:560px) and (orientation:landscape){.fin .ct-big{font-size:min(11vw,calc(20*var(--s,1svh)))}.fin-copy{padding-top:44px;gap:12px}.fin-af{padding:14px 26px}}
 @media (max-width:1100px) and (orientation:portrait) and (pointer:coarse){.fl{gap:calc(14*var(--s,1svh))}.fl-i{--pw:calc(78vw - 12px)}}
 @media (min-width:600px) and (max-width:1100px) and (orientation:portrait){.fl-i{--pw:calc(78vw - 12px);padding-left:7vw}.fl-i:nth-child(even){padding:0 7vw 0 0}.fl-first{padding:0 7vw 30px!important}.fl-cap .cap-t{font-size:clamp(40px,7vw,72px)}.fl-cap .cap-s{font-size:19px}.fl-cap .cap-k,.fl-cap .cap-x{font-size:14px}.nav a,.nav-links a{font-size:14px}}
+.hy .gr{position:absolute;inset:0;width:100%;height:100%;display:block}
+.droid :is(.hy .hy-sky,.hy .hy-shade,.hy .jo-dusk,.hy .hy-cold,.hy .ka-veil){right:0;bottom:0;width:auto;height:auto;scale:none}
+.droid .hy .hy-cold,.droid .hy .hy-sky,.droid .hy .ka-veil,.droid .hy .hy-shade,.droid .hy .jo-dusk{inset:0;width:auto;height:auto;scale:none}

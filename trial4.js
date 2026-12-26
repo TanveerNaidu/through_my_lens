@@ -104,6 +104,27 @@
     if (c.id === "capetown" && ci === 1 && zoom && CH[0].photos[0].src === "sa-tower.jpg") return `<section class="ch ch-ct" id="${c.id}" data-screen-label="${esc(c.name)}"><header class="ch-head hy-head cp-head"><h2 class="vh">${esc(c.name)}</h2><p class="hy-meta" id="ctM">${esc(c.place)} · ${n} frames</p></header><div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>${JOIN ? "" : "</div>"}`;
     return `<section class="ch${lead ? " ch-lead" : ""}" id="${c.id}" data-screen-label="${esc(c.name)}"${lead ? ' data-pre="zoom"' : ""}>${head}<div class="ly ly-${ly}" data-ly="${ly}" data-ci="${ci}" style="--n:${n}"><div class="${wrap}">${body}</div></div></section>`;
   }).join(""));
+  /* Android: Chrome keeps every moving layer as tiles at the phone's full resolution, inside a fixed budget. Johannesburg alone went over it (skies, towers, cloud and shading, all full screen), so blocks of the picture
+     dropped out and came back while scrolling. There the scenery is drawn once onto canvases of its own size, which are stretched by the graphics chip and never cut into tiles; soft gradients become tiny canvases. */
+  const DROID = /Android/i.test(navigator.userAgent) && TOUCH && !!window.HTMLCanvasElement;
+  if (DROID) {
+    document.documentElement.classList.add("droid");
+    $$("#jo img,#hy img,#ka img").forEach((im) => {
+      const pc = im.parentElement.tagName === "PICTURE" ? im.parentElement : null, so = pc && pc.querySelector("source"), c = document.createElement("canvas"), src = im.getAttribute("src"), set = so ? so.getAttribute("srcset") : im.getAttribute("srcset"), sz = im.sizes;
+      if (im.id) c.id = im.id; c.className = im.className; c.width = c.height = 1; c.setAttribute("aria-hidden", "true"); if (/^hyd-/.test(src)) c.style.aspectRatio = /tail/.test(src) ? "" : "1600/832";
+      c._drop = () => { c._want = false; c.width = c.height = 1; };
+      c._load = () => { if (c._want) return; c._want = true; const q = new Image(); q.decoding = "async"; q.onload = () => { if (!c._want) return; const w = q.naturalWidth, h = q.naturalHeight, k = c._k || 1, W = Math.round(w * k), H = Math.round(h * k); c.style.aspectRatio = w + "/" + h; c.width = W; c.height = H; c.getContext("2d").drawImage(q, 0, 0, W, H); c.classList.add("ld"); }; q.onerror = () => { c._want = false; };
+        /* the file whose own pixels are closest to what the screen can show; natural size, not the density-corrected one */
+        const L = (set || "").split(",").map((x) => x.trim().split(/\s+/)).filter((x) => x[0]), big = L.filter((x) => parseInt(x[1], 10) <= 1600).pop() || L[0]; q.src = big ? big[0] : src; };
+      (pc || im).replaceWith(c);
+    });
+    $$(".hy .hy-sky,.hy .hy-shade,.hy .jo-dusk,.hy .hy-cold,.hy .hy-frost,.hy .hy-foot,.hy .ka-veil").forEach((el) => {
+      const m = /^linear-gradient\((.*)\)$/.exec(getComputedStyle(el).backgroundImage); if (!m) return; const parts = m[1].match(/(?:[^,(]|\((?:[^()]|\([^()]*\))*\))+/g).map((x) => x.trim()); let up = false; if (/^to |deg$/.test(parts[0])) { const d0 = parts.shift(); if (d0 === "to top" || d0 === "0deg") up = true; else if (d0 !== "to bottom" && d0 !== "180deg") return; }
+      const c = document.createElement("canvas"); c.width = 132; c.height = 256; const x = c.getContext("2d"), g = x.createLinearGradient(0, up ? 256 : 0, 0, up ? 0 : 256); const st = parts.map((q) => { const z = /^(.*?)(?:\s+(-?[\d.]+)%)?$/.exec(q); return [z[1], z[2] == null ? null : +z[2] / 100]; }); if (st[0][1] == null) st[0][1] = 0; if (st[st.length - 1][1] == null) st[st.length - 1][1] = 1;
+      st.forEach((q, i) => { if (q[1] == null) { let j = i; while (st[j][1] == null) j++; q[1] = st[i - 1][1] + (st[j][1] - st[i - 1][1]) / (j - i + 1); } });
+      try { st.forEach((q) => g.addColorStop(Math.max(0, Math.min(1, q[1])), q[0])); } catch (e) { return; } x.fillStyle = g; x.fillRect(0, 0, 132, 256); c.className = "gr"; el.style.background = "none"; el.append(c);
+    });
+  }
   { const slot = $("#rideSlot"), ride = $("#ride"); if (slot && ride) slot.replaceWith(ride); }
   if (zoom && CH[0]) { const c = CH[0], p = c.photos[0], mm = (x) => +((x && x.exif || "").match(/(\d+)\s*mm/) || [])[1], f0 = mm(ALL.find((q) => q.src === "ct-aerial.jpg")), f1 = mm(p), LENS = f0 && f1 && f1 > f0 ? [f0, f1, p.exif.split("·").slice(1).map((x) => x.trim()).join(" · ")] : null;   /* the real focal lengths of the aerial just seen and of this photo */
     if (LENS) { zoom.dataset.f0 = f0; zoom.dataset.f1 = f1; }
@@ -542,14 +563,14 @@
   let woke = false; const KEEP = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   /* phones: a picture is only held while it is within a couple of screens. Its box never changes size, so nothing moves when it is let go or fetched back (from the browser's own cache) */
   const so = (im) => im.previousElementSibling && im.previousElementSibling.tagName === "SOURCE" ? im.previousElementSibling : null, hold = (im) => { if (!im._out) return; im._out = false; const o = so(im); if (o && im._so) o.srcset = im._so; if (im._ss) im.srcset = im._ss; im.src = im._src; }, drop = (im) => { if (im._out || !im.complete || !im.naturalWidth) return; im._out = true; im._src = im.getAttribute("src"); im._ss = im.getAttribute("srcset"); const o = so(im); if (o) { im._so = o.getAttribute("srcset"); o.srcset = KEEP; } im.removeAttribute("srcset"); im.src = KEEP; };
-  const SCN = FLOW ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + " img")), near: near.filter(Boolean), on: new Set() })) : [];
-  const scene = (S, v) => S.ims.forEach((im) => { if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
-  if (FLOW) {
+  const SCN = FLOW || DROID ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + (DROID ? " canvas:not(.gr)" : " img"))), near: near.filter(Boolean), on: new Set() })) : [];
+  const scene = (S, v) => S.ims.forEach((im) => { if (im._load) return v ? im._load() : im._drop(); if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
+  if (FLOW || DROID) {
     SCN.forEach((S) => { const io = new IntersectionObserver((es) => { es.forEach((e) => S.on[e.isIntersecting ? "add" : "delete"](e.target)); const v = S.on.size > 0; if (v !== S.v) { S.v = v; scene(S, v); } }, { rootMargin: "120% 0px" }); S.near.forEach((e) => io.observe(e)); });
-    const io = new IntersectionObserver((es) => es.forEach((e) => $$("img", e.target).forEach(e.isIntersecting ? hold : drop)), { rootMargin: "190% 0px" }); $$(".fl-i,.fl-bg,.mx-row,.fin-wall").forEach((e) => io.observe(e));
+    if (FLOW) { const io = new IntersectionObserver((es) => es.forEach((e) => $$("img", e.target).forEach(e.isIntersecting ? hold : drop)), { rootMargin: "190% 0px" }); $$(".fl-i,.fl-bg,.mx-row,.fin-wall").forEach((e) => io.observe(e)); }
     const ip = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.poster = e.target.dataset.poster; ip.unobserve(e.target); } }), { rootMargin: "150% 0px" }); $$("video[data-poster]").forEach((v) => ip.observe(v));
   }
-  const wake = (tgt) => { if (FLOW) { if (tgt && tgt.nodeType) SCN.forEach((S) => { if (S.near.includes(tgt)) scene(S, true); }); return; } if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
+  const wake = (tgt) => { if (FLOW || DROID) { if (tgt && tgt.nodeType) SCN.forEach((S) => { if (S.near.includes(tgt)) scene(S, true); }); return; } if (woke) return; woke = true; $$(".jc .hy img[loading=lazy]").forEach((im) => { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }); $$("video[data-poster]").forEach((v) => { v.poster = v.dataset.poster; }); };
   addEventListener("load", () => setTimeout(wake, 1600), { once: true }); addEventListener("scroll", wake, { once: true, passive: true });
 
   /* ---------- reveals ---------- */
