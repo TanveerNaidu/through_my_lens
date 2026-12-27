@@ -7,6 +7,14 @@
    Re-checks what's under it while you scroll or while things move under a still mouse
    (spiral, marquees, lightbox opening), so its state is never stale.
    Touch-only devices and reduced-motion users keep their normal cursor. */
+/* Photos and films can be opened and enjoyed as usual, but not saved with a right click, a drag to the desktop or a long press. Links, text and everything else keep their normal menus. */
+(function () {
+  "use strict";
+  var P = "img, canvas, video, picture, .print, [data-gi], .sg-card, .mg-card, .sc-item, .lb-fig, .lp", hit = function (e) { return e.target && e.target.closest && e.target.closest(P); };
+  document.addEventListener("contextmenu", function (e) { if (hit(e)) e.preventDefault(); });
+  document.addEventListener("dragstart", function (e) { if (hit(e)) e.preventDefault(); });
+  var st = document.createElement("style"); st.textContent = "img,canvas,video,[data-gi]{-webkit-touch-callout:none;-webkit-user-drag:none}"; document.head.appendChild(st);
+})();
 (function () {
   "use strict";
   if (window.__vfCursor || window.__vfLoaded) return;

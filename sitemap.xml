@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-<url><loc>https://throughmylens-lovat.vercel.app/</loc>
+<url><loc>https://throughmylens-lovat.vercel.app/</loc><lastmod>2026-12-26</lastmod>
 <image:image><image:loc>https://throughmylens-lovat.vercel.app/sa-tower.jpg</image:loc></image:image>
 <image:image><image:loc>https://throughmylens-lovat.vercel.app/sa-jacaranda.jpg</image:loc></image:image>
 <image:image><image:loc>https://throughmylens-lovat.vercel.app/sa-sandton.jpg</image:loc></image:image>
@@ -43,5 +43,6 @@
 <image:image><image:loc>https://throughmylens-lovat.vercel.app/work-plant.jpg</image:loc></image:image>
 <image:image><image:loc>https://throughmylens-lovat.vercel.app/mo-ship-1400.jpg</image:loc></image:image>
 </url>
-<url><loc>https://throughmylens-lovat.vercel.app/gallery.html</loc></url>
+<url><loc>https://throughmylens-lovat.vercel.app/gallery.html</loc><lastmod>2026-12-26</lastmod></url>
+<url><loc>https://throughmylens-lovat.vercel.app/photo-use.html</loc><lastmod>2026-12-26</lastmod></url>
 </urlset>

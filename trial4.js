@@ -106,7 +106,8 @@
   }).join(""));
   /* Android: Chrome keeps every moving layer as tiles at the phone's full resolution, inside a fixed budget. Johannesburg alone went over it (skies, towers, cloud and shading, all full screen), so blocks of the picture
      dropped out and came back while scrolling. There the scenery is drawn once onto canvases of its own size, which are stretched by the graphics chip and never cut into tiles; soft gradients become tiny canvases. */
-  const DROID = /Android/i.test(navigator.userAgent) && TOUCH && !!window.HTMLCanvasElement;
+  const BIG = !FLOW && !TOUCH && innerWidth * (window.devicePixelRatio || 1) >= 1900;   /* Retina MacBooks and large monitors: four times the pixels, so the same scenes go over the same budget there */
+  const DROID = (BIG || (/Android/i.test(navigator.userAgent) && TOUCH)) && !!window.HTMLCanvasElement;
   if (DROID) {
     document.documentElement.classList.add("droid");
     $$("#jo img,#hy img,#ka img").forEach((im) => {
@@ -280,7 +281,7 @@
     progEl.style.transform = `scaleX(${clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4)})`;
     pmx += (mx - pmx) * 0.06; pmy += (my - pmy) * 0.06;
     if (!reduce && !mob) { const v = (scrollY - (frame.y ?? scrollY)) / dt; frame.y = scrollY; frame.v = (frame.v || 0) + (v - (frame.v || 0)) * 0.12; const sk = clamp(frame.v * -0.0009, -2.2, 2.2).toFixed(2) + "deg", tx = (pmx * 6).toFixed(1) + "px"; if (sk !== frame.sk || tx !== frame.tx) { frame.sk = sk; frame.tx = tx; skEls.forEach((el) => { if (el._in) { el.style.setProperty("--sk", sk); el.style.setProperty("--tx", tx); } }); } }
-    const h = prog(hero, vh); hs += (h.p - hs) * k;
+    const h = prog(hero, vh); if (window.TML_BUILD && TML_BUILD.shut) h.vis = false;   /* the opening film (build.js) covers the hero: nothing behind it needs drawing */ hs += (h.p - hs) * k;
     if (h.vis) {
       const zo = mob ? clamp(hs / 0.5) * 1550 : ease(clamp(hs / 0.7)) * 2100   /* phones: photos fly past at an even pace, no empty stretch before the index */, ie = eio(clamp((hs - (mob ? 0.46 : 0.58)) / 0.3));
       ixEl.style.opacity = ie.toFixed(3); ixEl.style.visibility = ie > 0.02 ? "visible" : "hidden"; ixEl.style.setProperty("--e", ie.toFixed(3));
@@ -381,7 +382,7 @@
         const up = st === "fall" && !mob ? 1 : 0; joU = snap || reduce ? up : joU + (up - joU) * (1 - Math.exp(-dt * 5)); if (Math.abs(up - joU) > 0.002) frame.busy = true; else joU = up;   /* the city comes back up as the letters let go, so they land behind it */
         const sink = eio(clamp((c + 0.96) / 0.66)), rise = ease(clamp((c + 0.7) / 0.82)), lit = eio(clamp((c + 0.92) / 0.6)), dn = clamp(1 - lt / (vh * 0.75)) * (1 - lit), dc = clamp(1 - cl / 0.75) * (1 - leave * 0.8);
         const y = joF * a * (1 - joU * 0.96), z = 1 + a * 0.016 + b * 0.02 + q * 0.1;   /* mouse drift and its margin fade in with the tilt, so the first frame matches the zoom */
-        const gone = sink >= 1; if (joC._g !== gone) { joC._g = gone; joC.style.visibility = gone ? "hidden" : ""; }
+        const gone = sink >= 1; if (joC._g !== gone) { joC._g = gone; joC.style.visibility = joW.style.visibility = gone ? "hidden" : ""; }
         if (!gone) joC.style.transform = `translate3d(calc(-50% + ${(-pmx * 9 * a).toFixed(1)}px),${(y + sink * joX).toFixed(1)}px,0) scale(${z.toFixed(4)})`;
         joK.style.transform = `translate3d(calc(-50% + ${(-pmx * 3 * a).toFixed(1)}px),${(y * 0.86 + sink * vh * 0.1).toFixed(1)}px,0) scale(${(1 + a * 0.01 + b * 0.03).toFixed(4)})`;
         /* one day passing: daylight, then blue as the name shows, then the storm as it falls; Cape Town opens blue again and goes dark as its photos arrive */
@@ -393,7 +394,7 @@
         if (ctT) {
           const sc = c > -0.04 && cl > (mob ? 1.27 : 1.13) ? "up" : ""; if (joEl.dataset.c !== sc) joEl.dataset.c = sc;
           const lt2 = c > -0.05 && cl < (mob ? 1.24 : 1.1) ? "1" : "0"; if (joEl.dataset.l !== lt2) joEl.dataset.l = lt2;
-          const hid = rise <= 0; if (ctT._g !== hid) { ctT._g = hid; ctT.style.visibility = hid ? "hidden" : ""; }
+          const hid = rise <= 0; if (ctT._g !== hid) { ctT._g = hid; ctT.style.visibility = ctW.style.visibility = hid ? "hidden" : ""; }   /* no mountain, no name: its letters must never be left hanging over Johannesburg */
           op(ctD, 1 - night); op(ctNi, night > 0 ? 1 : 0);
           if (!hid) ctT.style.transform = `translate3d(${(-pmx * 7 - pan * hyD).toFixed(1)}px,${((1 - rise) * ctH * 1.06).toFixed(1)}px,0) scale(${(1 + clamp((c + 0.2) / 6) * 0.1).toFixed(4)})`;
           op(ctG, rise * night * (1 - dc * 0.5) * (1 - amb)); op(ctMt, clamp((c + 0.1) / 0.2) * clamp((cl - 1) / 0.14));
@@ -723,6 +724,7 @@
     else if (e.key === "Tab") { const f = $$("button", lb), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
   });
 
+  document.addEventListener("tml:build", () => { frame.dirty = true; });
   /* what light.js needs from this page */
   window.TML_HOME = { ALL, AR, bs, ssOf, show, open, cur: () => cur };
 
