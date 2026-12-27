@@ -229,11 +229,13 @@
   /* the moving rows only run while the closing screen is near; tabbing into it brings the finished layout up */
   new IntersectionObserver((es) => es.forEach((e) => ctS.classList.toggle("run", e.isIntersecting)), { rootMargin: "60% 0px" }).observe(ctS);
   ctS.addEventListener("focusin", (e) => { if (FIN.p < 0.95 && e.target.matches(":focus-visible")) scrollTo(0, finEnd()); });
-  const KO = 1.05, hyC = $("#hyC"), hyN = $("#hyN"), hyO = $("#hyO"), snE = $$(".ka .sn"), SNT = [380, 560, 760], SNK = [0.55, 0.95, 1.5];
+  const soft01 = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, KO = 1.05, KS = 1.45, slow = (x) => x > 0 ? x / KS : x,   /* KS: how much further you scroll for the climb from Hyderabad to Kashmir */
+     hyC = $("#hyC"), hyN = $("#hyN"), hyO = $("#hyO"), snE = $$(".ka .sn"), SNT = [380, 560, 760], SNK = [0.55, 0.95, 1.5];
   const kaEl = $("#ka"), kaSec = kaEl && $(".ch-ka"), kaLy = kaSec && $(".ly", kaSec), kaI = $("#kaI"), kaD = $("#kaD"), kaV = $("#kaV"), kaA = $("#kaA"), kaB = $("#kaB"), kaM = $("#kaM"), kaCap = kaLy && $(".cap", kaLy), hyCap = $(".ch-hj .cap"), joMo = $("#joMo");
   const hyEl = $("#hy"), hySec = hyEl && $(".ch-hy:not(.ch-jo)"), hyK = $("#hyK"), hyG = $("#hyG"), hyJ = !!$(".ch-hj"), hyLy = hySec && $(".ly", hySec), hyW = $("#hyW"), hyL = $("#hyL"), hyS = $("#hyS"), hyM = $(".ch-hy:not(.ch-jo) .hy-meta");
   const joEl = $("#jo"), joSec = joEl && $(".ch-jo"), joLy = joSec && $(".ly", joSec), joW = $("#joW"), joK = $("#joK"), joC = $("#joC"), joB = $("#joB"), joD = $("#joD"), joS = $("#joS"), joM = $("#joM"), joN = $("#joN"), joA = $("#joA"), joL = $("#joL"), ctD = $("#ctD"), ctNi = $("#ctN"), joAm = $("#joH"), joV = $("#joV"), joCap = joLy && $(".cap", joLy), ctT = $("#ctT"), ctSc = ctT && $(".ch-ct"), ctLy = ctSc && $(".ly", ctSc), ctW = $("#ctW"), ctG = $("#ctG"), ctMt = $("#ctM");
   const ntSec = $("#nt") && $("#nt").parentElement, ntLy = ntSec && $(".ly", ntSec), ntW = $("#ntW"), ntN = $("#ntN"), ntSh = $("#ntS"), ntM = $(".nt-meta");
+  const PL = window.TML_PLACES && !reduce && !LITE ? window.TML_PLACES : null, fxH = PL && hyJ && hyL && hyW ? PL.hyderabad(hyL, hyW, FLOW) : null, fxN = PL && ntW ? PL.wild(ntW, $("#ntV")) : null;
   const rdS = $("#ride"), rdWin = $("#rdWin"), rdCopy = $("#rdCopy"), rdIn = $("#rdIn"), rdBig = $("#rdBig"), rdA = $("#rdA"), rdB = $("#rdB"), rdHud = $("#rdHud"), rdTc = $("#rdTc"), rdBar = $("#rdBar");
   const RD = { act: 0, near: false, playing: false, cutAt: 0, cutLen: 1800, ci: 0, t: 0, cut: null };
   let hs = 0, zs = 0, mx = 0, my = 0, pmx = 0, pmy = 0, snap = true, lastT = 0;
@@ -339,7 +341,7 @@
     }
     const zq = prog(zoom, vh);
     if (zq.vis) {
-      zs += (zq.p - zs) * k; const p = zs, e = ease(clamp(p / 0.26));
+      zs += (zq.p - zs) * Math.max(k, eio(clamp((zq.p - 0.5) / 0.34)));   /* the smoothing lets go before the last step: however fast you scroll, the photo fills the screen before Johannesburg takes its place */ const p = zs, e = ease(clamp(p / 0.26));
       zWin.style.clipPath = e >= 1 ? "none" : `inset(${((1 - e) * 30).toFixed(2)}% ${((1 - e) * 34).toFixed(2)}% round ${((1 - e) * 4).toFixed(1)}px)`;
       zWin.firstElementChild.style.transform = `scale(${(1.1 - e * 0.1 + clamp((p - 0.26) / 0.2) * 0.04).toFixed(4)})`;
       zA.style.transform = `translate3d(${(-e * 18).toFixed(2)}vw,0,0)`; zB.style.transform = `translate3d(${(e * 18).toFixed(2)}vw,0,0)`; zA.parentElement.style.opacity = clamp(1 - (e - 0.35) / 0.3).toFixed(3);
@@ -363,10 +365,10 @@
     }
     [eqS].forEach((sec) => { const r = rect(sec); if (r.top > vh || r.bottom < 0) return; const e = reduce ? 1 : ease(clamp((vh - r.top) / (vh * 0.9))); sec.style.clipPath = e >= 1 ? "none" : `inset(0 ${((1 - e) * 7).toFixed(2)}% 0 ${((1 - e) * 7).toFixed(2)}% round ${((1 - e) * 32).toFixed(1)}px)`; });
     /* Johannesburg and Cape Town are one shot on one pinned scene. t counts screens into Johannesburg, c screens into Cape Town (it starts at -1, as the last Johannesburg photo leaves). */
-    if (joSec) { const r = rect(joSec), endB = ctLy ? rect(ctLy).bottom : r.bottom, h = hyJ ? -rect(hySec).top / vh : -9, on = r.top <= 1 && endB > (hyJ ? 1 : -vh * 0.2);
-      const pan = eio(clamp((h + 0.9) / 0.9)), amb = eio(clamp((h + 0.84) / 0.62)), leave = eio(clamp((h + 0.96) / 0.42));   /* h counts screens into Hyderabad: the ground slides sideways while the sky warms */
-      if (hyJ) { const o2 = h > -0.9 && (kaSec ? rect(kaSec).top > vh * (0.42 - KO) : rect(hySec).bottom > -vh * 0.2) ? "1" : "0"; if (hyEl.dataset.on !== o2) hyEl.dataset.on = o2; const fin = h >= -0.002; hyX = (1 - pan) * hyD; if (hyK._f !== fin) { hyK._f = fin; hyK.style.opacity = fin ? "1" : "0"; } const pg = pan.toFixed(3); if (hyG._o !== pg) { hyG._o = pg; hyG.style.opacity = pg; } } if (joEl.dataset.on !== (on ? "1" : "0")) joEl.dataset.on = on ? "1" : "0";   /* takes over from the zoom at the very frame they match */
-      if (on || snap) {
+    if (joSec) { const r = rect(joSec), endB = ctLy ? rect(ctLy).bottom : r.bottom, h = hyJ ? -rect(hySec).top / vh : -9, on = r.top <= 1 && endB > (hyJ ? -vh * 0.46 : -vh * 0.2);
+      const pan = eio(clamp((h + 0.9) / 1.35)), amb = eio(clamp((h + 0.84) / 0.95)), leave = eio(clamp((h + 0.96) / 0.42));   /* h counts screens into Hyderabad: the ground slides sideways while the sky warms */
+      if (hyJ) { const o2 = h > -0.9 && (kaSec ? rect(kaSec).top > vh * (0.42 - KO) * KS : rect(hySec).bottom > -vh * 0.2) ? "1" : "0"; if (hyEl.dataset.on !== o2) hyEl.dataset.on = o2; const fin = h >= 0.452; hyX = (1 - pan) * hyD; if (hyK._f !== fin) { hyK._f = fin; hyK.style.opacity = fin ? "1" : "0"; } const pg = pan.toFixed(3); if (hyG._o !== pg) { hyG._o = pg; hyG.style.opacity = pg; } } if (joEl.dataset.on !== (on ? "1" : "0")) joEl.dataset.on = on ? "1" : "0";   /* takes over from the zoom at the very frame they match */
+      if (on || snap || (!joF && r.top < vh * 3)) {   /* measured a little early, so nothing has to be worked out on the frame where the scenes change */
         const op = (el, v) => { v = v < 0.004 ? "0" : v > 0.996 ? "1" : v.toFixed(3); if (el._o !== v) { el._o = v; el.style.opacity = v; el.style.visibility = v === "0" ? "hidden" : ""; } };   /* layers that cannot be seen are not drawn */
         if (!joF) {
           joH = joC.offsetHeight; joY0 = joC.offsetTop; const y0 = joY0, H = joH;
@@ -380,13 +382,13 @@
         const a = eio(clamp((t - 0.03) / 0.74)), b = eio(clamp((vh * 1.3 - lt) / (vh * 0.95))), q = clamp(-lt / run);
         const st = t > 0.4 ? (lt < vh * (mob ? 1.275 : 1.14) ? "fall" : "show") : ""; if (joEl.dataset.s !== st) joEl.dataset.s = st;
         const up = st === "fall" && !mob ? 1 : 0; joU = snap || reduce ? up : joU + (up - joU) * (1 - Math.exp(-dt * 5)); if (Math.abs(up - joU) > 0.002) frame.busy = true; else joU = up;   /* the city comes back up as the letters let go, so they land behind it */
-        const sink = eio(clamp((c + 0.96) / 0.66)), rise = ease(clamp((c + 0.7) / 0.82)), lit = eio(clamp((c + 0.92) / 0.6)), dn = clamp(1 - lt / (vh * 0.75)) * (1 - lit), dc = clamp(1 - cl / 0.75) * (1 - leave * 0.8);
+        const sink = eio(clamp((c + 0.96) / 0.66)), rise = ease(clamp((c + 0.7) / 0.82)), lit = eio(clamp((c + 0.92) / 0.6)), dn = clamp(1 - lt / (vh * 0.75)) * (1 - lit), dc = clamp(1 - cl / 0.75) * (1 - leave * 0.8) * 0.66;
         const y = joF * a * (1 - joU * 0.96), z = 1 + a * 0.016 + b * 0.02 + q * 0.1;   /* mouse drift and its margin fade in with the tilt, so the first frame matches the zoom */
         const gone = sink >= 1; if (joC._g !== gone) { joC._g = gone; joC.style.visibility = joW.style.visibility = gone ? "hidden" : ""; }
         if (!gone) joC.style.transform = `translate3d(calc(-50% + ${(-pmx * 9 * a).toFixed(1)}px),${(y + sink * joX).toFixed(1)}px,0) scale(${z.toFixed(4)})`;
         joK.style.transform = `translate3d(calc(-50% + ${(-pmx * 3 * a).toFixed(1)}px),${(y * 0.86 + sink * vh * 0.1).toFixed(1)}px,0) scale(${(1 + a * 0.01 + b * 0.03).toFixed(4)})`;
         /* one day passing: daylight, then blue as the name shows, then the storm as it falls; Cape Town opens blue again and goes dark as its photos arrive */
-        const g = eio(clamp((t - 0.02) / 0.66)), night = eio(clamp((1.3 - cl) / 0.85)), dusk = Math.max(b * (1 - lit), night * 0.98 * (c > -0.3 ? 1 : 0)), blue = g * 0.84 + b * 0.16;
+        const g = eio(clamp((t - 0.02) / 0.66)), night = eio(clamp((1.3 - cl) / 0.85)) * 0.62, dusk = Math.max(b * (1 - lit), night * 0.98 * (c > -0.3 ? 1 : 0)), blue = g * 0.84 + b * 0.16;
         op(joB, 1 - g * 0.5 - b * 0.5); op(joL, joMo && lit > 0 ? 0 : blue); if (joMo) op(joMo, lit > 0 ? 1 : 0); op(joN, dusk); op(joA, blue >= 1 || dusk >= 1 ? 0 : 1); op(joD, Math.max(g * 0.34 + b * 0.66 - lit * 0.7, night) * (1 - amb));
         /* cloud: gathers around the name, lifts as the city returns, then rolls in over Table Mountain */
         op(joV, Math.max(clamp((t - 0.34) / 0.36) * (1 - b), rise * (1 - dc * 0.6) * (1 - amb)) * 0.8);
@@ -394,35 +396,37 @@
         if (ctT) {
           const sc = c > -0.04 && cl > (mob ? 1.27 : 1.13) ? "up" : ""; if (joEl.dataset.c !== sc) joEl.dataset.c = sc;
           const lt2 = c > -0.05 && cl < (mob ? 1.24 : 1.1) ? "1" : "0"; if (joEl.dataset.l !== lt2) joEl.dataset.l = lt2;
-          const hid = rise <= 0; if (ctT._g !== hid) { ctT._g = hid; ctT.style.visibility = ctW.style.visibility = hid ? "hidden" : ""; }   /* no mountain, no name: its letters must never be left hanging over Johannesburg */
+          const hid = rise <= 0; if (ctT._g !== hid) { ctT._g = hid; ctT.style.visibility = hid ? "hidden" : ""; }   /* no mountain, no name: its letters must never be left hanging over Johannesburg */
           op(ctD, 1 - night); op(ctNi, night > 0 ? 1 : 0);
           if (!hid) ctT.style.transform = `translate3d(${(-pmx * 7 - pan * hyD).toFixed(1)}px,${((1 - rise) * ctH * 1.06).toFixed(1)}px,0) scale(${(1 + clamp((c + 0.2) / 6) * 0.1).toFixed(4)})`;
           op(ctG, rise * night * (1 - dc * 0.5) * (1 - amb)); op(ctMt, clamp((c + 0.1) / 0.2) * clamp((cl - 1) / 0.14));
         }
         if (joCap) op(joCap, 1 - clamp((c + 0.97) / 0.3));   /* the caption leaves with its photo */
-        if (joAm) op(joAm, amb);
+        if (joAm) { op(joAm, amb); if (ctW) op(ctW, rise > 0 ? 1 - clamp(amb * 2.5) : 0); }
         op(joS, Math.max(dn, dc) * (1 - amb)); op(joM, clamp((t - 0.4) / 0.3) * clamp((lt / vh - 1) / 0.14));
       }
     }
-    if (hySec) { const r = rect(hySec); if (r.bottom > -vh * (kaSec ? 0.8 : 0.2) && r.top < vh * 1.2) {
+    if (hySec) { const r = rect(hySec); if (r.bottom > -vh * (kaSec ? 0.8 * KS : 0.2) && r.top < vh * 1.2) {
       if (!hyF) { hyF = true; /* computers: the city waits low enough to leave the whole sky to the name, then rises once the letters fall */
         hyA = mob ? vh * 0.17 : clamp((hyW.offsetTop + hyW.offsetHeight * 0.97 - hyL.offsetTop) / vh, 0.17, 0.62) * vh; hyB = mob ? 0 : Math.max(0, vh * 0.16 - hyL.offsetTop);
         hyUp = Math.max(0, vh * 0.08 - (hyL.offsetTop - hyL.offsetHeight * 0.21 + hyB + vh * 0.045));   /* short screens: how far to tilt up so the domes are in the picture when it snows */
         hyW.style.setProperty("--fall", Math.round(hyL.offsetTop + hyL.offsetHeight * 0.74 + hyA - hyW.offsetTop) + "px"); }   /* how far a letter must drop to be hidden behind the lowest roof */
       const lt = rect(hyLy).top, run = rect(hyLy).height - vh, up = eio(clamp((vh * 1.3 - lt) / (vh * 0.95))), q = clamp(-lt / run), dn = clamp(1 - lt / (vh * 0.75));
-      const st = r.top < vh * (hyJ ? (mob ? 0.04 : -0.1) : mob ? 0.42 : -0.14) ? (lt < vh * 1.14 ? "fall" : "show") : ""; if (hyEl.dataset.s !== st) hyEl.dataset.s = st;
+      const st = r.top < vh * (hyJ ? (mob ? -0.38 : -0.52) : mob ? 0.42 : -0.14) ? (lt < vh * 1.14 ? "fall" : "show") : ""; if (hyEl.dataset.s !== st) hyEl.dataset.s = st;
       hyL.style.transform = `translate3d(calc(-50% + ${(hyX - pmx * 10).toFixed(1)}px),${(hyB + (1 - up) * (hyA - hyB) + q * vh * 0.045).toFixed(1)}px,0) scale(${(1 + up * 0.03 + q * 0.13).toFixed(4)})`;
       /* the last photo leaves, the warmth drains out of the sky, snow settles on the domes while the windows stay lit; then the camera lifts off and the city falls away below */
-      const w = kaSec ? -rect(kaSec).top / vh : -9, cold = eio(clamp((w + 0.95) / 0.72)), white = eio(clamp((w + 0.56) / 0.66)), climb = eio(clamp((w - KO + 0.96) / 0.76));
+      const w = kaSec ? slow(-rect(kaSec).top / vh) : -9, cold = eio(clamp((w + 0.95) / 0.72)), white = eio(clamp((w + 0.56) / 0.66)), climb = eio(clamp((w - KO + 0.96) / 0.76));
       if (hyC) {
         if (cold > 0) { hyL.style.transform = `translate3d(calc(-50% + ${(-pmx * 10).toFixed(1)}px),${(hyB + q * vh * 0.045 + cold * hyUp + climb * vh * 1.05).toFixed(1)}px,0) scale(${(1.16 + cold * 0.02 + white * 0.03 - climb * 0.1).toFixed(4)})`; }
         const cs = cold.toFixed(3), ws = white.toFixed(3); if (hyC._o !== cs) { hyC._o = cs; hyC.style.opacity = hyO.style.opacity = cs; } if (hyN._o !== ws) { hyN._o = ws; hyN.style.opacity = ws; hyN.style.visibility = white > 0 ? "visible" : "hidden"; }
         if (hyCap) { const co = w > -0.98 ? clamp(1 - (w + 0.97) / 0.25).toFixed(3) : ""; if (hyCap._o !== co) { hyCap._o = co; hyCap.style.opacity = co; } }
       }
-      hyS.style.opacity = (dn * (1 - cold * 0.92)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh + 0.12) / 0.2) : 1)).toFixed(3);
+      if (fxH && hyEl.dataset.on !== "0" && w < 0.5) { const ld = hyL.offsetWidth, lh = hyL.offsetHeight, lx = hyL.offsetLeft - ld / 2 + hyX, ly = hyL.offsetTop + hyB + (1 - up) * (hyA - hyB), pin = clamp((-r.top / vh - 0.45) / Math.max(0.5, (r.height - vh) / vh - 0.6));
+        if (fxH({ dt, state: cold > 0.02 ? "" : st, x: lx, y: ly, w: ld, h: lh, sun: 1 - eio(clamp(cold * 1.6)), sunX: hyX * 0.8 - pmx * 4, sunY: (pin * 0.3 + up * 0.16 + cold * 0.5) * vh })) frame.busy = true; }
+      hyS.style.opacity = (dn * (1 - cold * 0.92)).toFixed(3); hyM.style.opacity = (clamp(1 - dn * 3) * (hyJ ? clamp((-r.top / vh - 0.32) / 0.2) : 1)).toFixed(3);
     } }
     /* Kashmir: up through the cloud, out above the peaks before dawn. The name stands behind the ridge, then the sun comes up into the real photo and the chapter carries straight on from it. */
-    if (kaSec) { const w = -rect(kaSec).top / vh, v = w - KO, cl = rect(kaLy).top / vh, on = w > -0.9 && cl > (mob ? -0.6 : -0.02);   /* phones: the scene stays put behind the photo page a little longer, so a quick swipe never uncovers a gap */ const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
+    if (kaSec) { const w = slow(-rect(kaSec).top / vh), v = w - KO, cl = rect(kaLy).top / vh, on = w > -0.9 && cl > (mob ? -0.6 : -0.02);   /* phones: the scene stays put behind the photo page a little longer, so a quick swipe never uncovers a gap */ const o = on ? "1" : "0"; if (kaEl.dataset.on !== o) kaEl.dataset.on = o;
       const live = cl <= 0.001 ? "1" : "0"; if (kaSec.dataset.live !== live) kaSec.dataset.live = live;   /* the photo pages take over on the frame where both look the same */
       if (kaCap) { const oc = clamp(-cl / 0.1).toFixed(3); if (kaCap._o !== oc) { kaCap._o = oc; kaCap.style.opacity = oc; } }
       if (on) {
@@ -446,6 +450,7 @@
       const t0 = Math.max(0, 0.207 - v * 0.17), t1 = Math.max(t0, Math.min(1 - v, 0.6));
       ntW.style.transform = `translate3d(-50%,${(-(t0 + (t1 - t0) * q) * ntH).toFixed(1)}px,0)`;
       ntN.style.transform = `translate3d(${(-pmx * 14).toFixed(1)}px,${(reduce ? 0 : (1 - up + dn * dn) * 185).toFixed(2)}%,0)`;   /* sunrise as you arrive, sunset as the first print comes up */
+      if (fxN) fxN({ t0, H: ntH, vh, q });
       ntSh.style.opacity = dn.toFixed(3); if (ntM) ntM.style.opacity = (up * clamp(1 - dn * 3)).toFixed(3);
     } }
     if (rdS && rdIn) { const r = rect(rdS); if (r.bottom > 0 && r.top < vh) {
@@ -564,7 +569,7 @@
   let woke = false; const KEEP = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   /* phones: a picture is only held while it is within a couple of screens. Its box never changes size, so nothing moves when it is let go or fetched back (from the browser's own cache) */
   const so = (im) => im.previousElementSibling && im.previousElementSibling.tagName === "SOURCE" ? im.previousElementSibling : null, hold = (im) => { if (!im._out) return; im._out = false; const o = so(im); if (o && im._so) o.srcset = im._so; if (im._ss) im.srcset = im._ss; im.src = im._src; }, drop = (im) => { if (im._out || !im.complete || !im.naturalWidth) return; im._out = true; im._src = im.getAttribute("src"); im._ss = im.getAttribute("srcset"); const o = so(im); if (o) { im._so = o.getAttribute("srcset"); o.srcset = KEEP; } im.removeAttribute("srcset"); im.src = KEEP; };
-  const SCN = FLOW || DROID ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + (DROID ? " canvas:not(.gr)" : " img"))), near: near.filter(Boolean), on: new Set() })) : [];
+  const SCN = FLOW || DROID ? [[["#jo"], [zoom, joSec, ctSc]], [["#hy"], [ctSc, hySec, kaSec]], [["#ka"], [hySec, kaSec]]].map(([q, near]) => ({ ims: q.flatMap((x) => $$(x + (DROID ? " canvas:not(.gr):not(.fx)" : " img"))), near: near.filter(Boolean), on: new Set() })) : [];
   const scene = (S, v) => S.ims.forEach((im) => { if (im._load) return v ? im._load() : im._drop(); if (!v) return drop(im); hold(im); if (im.loading === "lazy") im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); });
   if (FLOW || DROID) {
     SCN.forEach((S) => { const io = new IntersectionObserver((es) => { es.forEach((e) => S.on[e.isIntersecting ? "add" : "delete"](e.target)); const v = S.on.size > 0; if (v !== S.v) { S.v = v; scene(S, v); } }, { rootMargin: "120% 0px" }); S.near.forEach((e) => io.observe(e)); });
@@ -641,6 +646,8 @@
       else if (nset && mobQ.matches) { nset = false; ntV.pause(); ntV.removeAttribute("src"); ntV.load(); }
     }), { rootMargin: "110% 0px" }).observe(ntSec);
     new IntersectionObserver((es) => es.forEach((e) => { seen = e.isIntersecting; if (seen) go(); else ntV.pause(); })).observe(ntSec);
+    /* some browsers stop a silent film when the tab is left or the battery is low: start it again as soon as they allow it */
+    ["visibilitychange", "pointerdown", "keydown", "wheel"].forEach((n) => document.addEventListener(n, () => { if (seen && ntV.paused && !document.hidden) go(); }, { passive: true })); ntV.addEventListener("canplay", go);
   }
 
   /* ride montage: clips load only when the section is near and are unloaded again once you have moved well past it.
@@ -679,14 +686,14 @@
   /* ---------- in-page links: dip to black, jump, return ---------- */
   const veil = $("#veil");
   const byHash = (h) => { const id = decodeURIComponent((h || "").replace(/^#/, "")); return id ? document.getElementById(id) : null; };
-  const goTo = (tgt) => { wake(tgt); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 0.36 : kaSec && tgt === kaSec ? 0.16 + KO : ntSec && tgt === ntSec ? 0.58 : 0);
+  const goTo = (tgt) => { wake(tgt); RD.noSnap = performance.now() + 2000; /* a menu/index jump must never be caught by the ride section's click-in */ if (tgt === ctS && !mobQ.matches) { scrollTo(0, finEnd()); snap = true; return; } const nm = mobQ.matches && (tgt === ctS ? 1 : tgt === joSec ? 0.86 : ctSc && tgt === ctSc ? 0.12 : tgt === hySec ? 1.15 : kaSec && tgt === kaSec ? 1.8 : ntSec && tgt === ntSec ? 0.58 : 0);
     if (nm) {   /* phones: land exactly on the chapter's name, and stay on it while photos above finish loading and shift the page (until the first touch) */
       const end = performance.now() + 1100; frame.hold = true; snap = true;
       const stop = () => { if (!frame.hold) return; frame.hold = false; removeEventListener("touchstart", stop); removeEventListener("wheel", stop); };
       const keep = () => { if (!frame.hold) return; const y = Math.round(tgt === ctS ? finEnd() : tgt.getBoundingClientRect().top + scrollY + SVH * nm); if (Math.abs(scrollY - y) > 1) { scrollTo(0, y); frame.dirty = true; } if (performance.now() < end) requestAnimationFrame(keep); else stop(); };
       addEventListener("touchstart", stop, { passive: true }); addEventListener("wheel", stop, { passive: true }); keep(); return;
     }
-    const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight + (tgt === joSec ? Math.round(VH() * 0.86) : 0) : tgt.getBoundingClientRect().top + scrollY + (tgt === hySec && !mobQ.matches ? innerHeight * 0.34   : kaSec && tgt === kaSec ? Math.round(innerHeight * (0.3 + KO)) : ctSc && tgt === ctSc ? Math.round(VH() * (mobQ.matches ? 0.12 : 0.3)) : 0)); snap = true; };
+    const pre = tgt.dataset.pre && $("#" + tgt.dataset.pre); if (tgt.dataset.at) { const hh = tgt.closest(".hero"); scrollTo(0, hh.getBoundingClientRect().top + scrollY + +tgt.dataset.at * (hh.offsetHeight - innerHeight)); snap = true; return; } scrollTo(0, tgt.id === "top" ? 0 : pre ? pre.getBoundingClientRect().bottom + scrollY - innerHeight + (tgt === joSec ? Math.round(VH() * 0.86) : 0) : tgt.getBoundingClientRect().top + scrollY + (tgt === hySec && !mobQ.matches ? innerHeight * 1.2   : kaSec && tgt === kaSec ? Math.round(innerHeight * 1.95) : ctSc && tgt === ctSc ? Math.round(VH() * (mobQ.matches ? 0.12 : 0.6)) : ntSec && tgt === ntSec ? Math.round(innerHeight * 0.66) : 0)); snap = true; };
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]'); if (!a) return; const tgt = byHash(a.getAttribute("href")); if (!tgt) return;
     e.preventDefault(); const go = () => goTo(tgt);
