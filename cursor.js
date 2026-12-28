@@ -6,6 +6,9 @@
    hidden when the mouse leaves the window, the tab is switched, or a touchscreen is used.
    Re-checks what's under it while you scroll or while things move under a still mouse
    (spiral, marquees, lightbox opening), so its state is never stale.
+   macOS puts its own arrow back whenever the mouse has been outside the page, and Chrome and Safari then believe theirs is still hidden
+   and never hide it again. So on the way in, and now and then while the mouse moves, the element under it is given another invisible
+   cursor for a moment: a changed cursor is one the browser has to set again.
    Touch-only devices and reduced-motion users keep their normal cursor. */
 /* Photos and films can be opened and enjoyed as usual, but not saved with a right click, a drag to the desktop or a long press. Links, text and everything else keep their normal menus. */
 (function () {
@@ -52,7 +55,18 @@
     "@media (hover: none), (pointer: coarse) { .vf-cur, .vf-dot { display: none; } }"
   ].join("\n");
 
-  var root = document.documentElement, cur, dot, live = false, mode = "", x = -100, y = -100, fx = -100, fy = -100, raf = 0, last = 0, poll = 0, mvT = 0;
+  var root = document.documentElement, cur, dot, live = false, mode = "", x = -100, y = -100, fx = -100, fy = -100, raf = 0, last = 0, poll = 0, mvT = 0, moved = 0, away = 0, due = [], held = null, next = 0;
+  var CLEAR = "url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR42mNgGAWjYBSMAggAAAQQAAGvRYgsAAAAAElFTkSuQmCC) 0 0, none";
+
+  /* hide the system arrow again: see the top of this file */
+  function drop() { if (!held) return; held.el.style.removeProperty("cursor"); if (held.was) held.el.style.setProperty("cursor", held.was); if (!held.el.getAttribute("style")) held.el.removeAttribute("style"); held = null; }
+  function again() { var t = performance.now(); due = [0, t + 90, t + 300, t + 800]; }
+  function rehide(el, t) {
+    if (held) { drop(); return; }
+    if (t > next) { due.push(t); }
+    if (!due.length || t < due[0] || !el || !el.style || mode === "txt") return;
+    due.shift(); next = t + 2500; held = { el: el, was: el.style.cursor }; el.style.setProperty("cursor", CLEAR, "important");
+  }
 
   function build() {
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -73,14 +87,19 @@
     cur.classList.toggle("on", m === "on"); cur.classList.toggle("lk", m === "lk"); cur.classList.toggle("txt", m === "txt");
     dot.classList.toggle("on", m === "on"); dot.classList.toggle("txt", m === "txt");
   }
-  function recheck() { if (live) setMode(classify(document.elementFromPoint(x, y))); }
+  function recheck() {
+    if (!live) return;
+    if (performance.now() - moved > 350 && !root.matches(":hover")) { if (++away > 1) { hide(); return; } } else away = 0;     /* a very quick exit does not always say goodbye */
+    if (held && performance.now() - moved > 120) drop();
+    setMode(classify(document.elementFromPoint(x, y)));
+  }
   function show() {
-    if (live) return; live = true; fx = x; fy = y;
+    if (live) return; live = true; away = 0; fx = x; fy = y; again();
     root.classList.add("vf-on"); cur.classList.add("live"); dot.classList.add("live");
     clearInterval(poll); poll = setInterval(recheck, 200);   /* things move under a still mouse */
   }
   function hide() {
-    if (!live) return; live = false;
+    drop(); if (!live) return; live = false;
     cur.classList.remove("live", "dn"); dot.classList.remove("live"); clearInterval(poll);
   }
   function loop(t) {
@@ -96,9 +115,9 @@
     build();
     window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "touch") { hide(); root.classList.remove("vf-on"); return; }
-      x = e.clientX; y = e.clientY; show();
+      x = e.clientX; y = e.clientY; moved = performance.now(); show();
       dot.style.transform = "translate3d(" + x + "px," + y + "px,0)";
-      setMode(classify(e.target)); kick();
+      setMode(classify(e.target)); rehide(e.target, moved); kick();
     }, { passive: true });
     window.addEventListener("pointerdown", function (e) { if (e.pointerType === "touch") { hide(); root.classList.remove("vf-on"); } else cur.classList.add("dn"); }, { passive: true });
     ["pointerup", "pointercancel", "dragend", "contextmenu", "blur"].forEach(function (ev) { window.addEventListener(ev, function () { cur.classList.remove("dn"); }); });
@@ -107,7 +126,8 @@
     window.addEventListener("scroll", function () { if (!live) return; if (!mvT) cur.classList.add("mv"); clearTimeout(mvT); mvT = setTimeout(function () { mvT = 0; cur.classList.remove("mv"); }, 180); requestAnimationFrame(recheck); }, { passive: true, capture: true });
     window.addEventListener("wheel", function () { if (live) requestAnimationFrame(recheck); }, { passive: true });
     document.addEventListener("mouseout", function (e) { if (!e.relatedTarget) hide(); });
-    document.documentElement.addEventListener("pointerleave", hide);
+    root.addEventListener("pointerleave", hide); root.addEventListener("mouseleave", hide);
+    root.addEventListener("mouseenter", again); window.addEventListener("focus", again); window.addEventListener("pageshow", again);
     window.addEventListener("blur", hide);
     document.addEventListener("visibilitychange", function () { if (document.hidden) hide(); });
   }

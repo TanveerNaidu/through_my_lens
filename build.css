@@ -13,6 +13,7 @@ html.film-on,html.film-on body{overflow:hidden;overscroll-behavior:none}
 .bd-snd i{display:flex;align-items:flex-end;gap:3px;height:14px}
 .bd-snd i::before,.bd-snd i::after,.bd-snd b{content:"";width:3px;height:3px;background:currentColor;transition:height .3s}
 .bd-snd[aria-pressed=true] i::before{height:9px}.bd-snd[aria-pressed=true] b{height:14px}.bd-snd[aria-pressed=true] i::after{height:7px}
+.bd-snd.hint{color:var(--accent)}.bd-snd.hint i{animation:sndHint 1.6s ease-in-out infinite}@keyframes sndHint{50%{opacity:.35}}
 .bd.over .bd-ui{opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){.bd{display:none}}
 

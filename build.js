@@ -36,7 +36,15 @@
     setTimeout(function () { if (state === "open") { state = "play"; play(); } }, D * .72);
   }
   function unframe(ms) { if (intro) intro.style.display = "none"; if (!fr) return; var x = fr; fr = null; x.style.transition = "opacity " + ms + "ms"; x.style.opacity = 0; setTimeout(function () { x.remove(); }, ms + 40); }
-  function play() { var p = v.play(); if (p) p.then(function () { bd.classList.remove("tap"); }, function () { if (state !== "end") bd.classList.add("tap"); }); }   // a phone saving power waits for a tap
+  // Sound is on from the start, unless this visitor has turned it off before. Most browsers refuse sound until the page has been touched: then the film plays without it, the button says so, and the first tap, click or key brings it in.
+  var ask = true, tried = false, word = snd.lastChild, coarse = matchMedia("(pointer: coarse)").matches; try { ask = localStorage.getItem("tmlSnd") !== "0"; } catch (e) {}
+  function sound(on) { v.muted = !on; v.volume = 1; snd.setAttribute("aria-pressed", String(on)); var hint = ask && !on && tried; snd.classList.toggle("hint", hint); word.textContent = hint ? (coarse ? "Tap for sound" : "Click for sound") : "Sound"; }
+  function play() {
+    if (ask && !tried) { tried = true; sound(true); }
+    var p = v.play(); if (p) p.then(function () { bd.classList.remove("tap"); }, function () { if (state === "end") return; if (!v.muted) { sound(false); play(); } else bd.classList.add("tap"); });   // a phone saving power waits for a tap
+  }
+  function touched(e) { if (e.type === "keydown" && /^(Escape|Tab|Shift|Meta|Control|Alt|ArrowDown|PageDown|End| )$/.test(e.key)) return; if (!ask || !v.muted || state !== "play" || v.currentTime >= SNAP || inUi(e)) return; sound(true); if (v.paused) play(); }
+  ["pointerup", "touchend", "click", "keydown"].forEach(function (n) { addEventListener(n, touched, { capture: true, passive: true }); });
   if (document.body.classList.contains("ready")) start();
   else { var mo = new MutationObserver(function () { if (document.body.classList.contains("ready")) { mo.disconnect(); start(); } }); mo.observe(document.body, { attributes: true, attributeFilter: ["class"] }); }
 
@@ -112,16 +120,19 @@
   }
 
   // While it plays, the page stays put: a scroll means "go on".
-  var y0 = null, ears = [["wheel", function (e) { hold(e); if (e.deltaY > 4) leave(); }], ["touchstart", function (e) { y0 = e.touches[0].clientY; if (!inUi(e)) e.stopImmediatePropagation(); if (bd.classList.contains("tap")) play(); }], ["touchmove", function (e) { hold(e); if (y0 !== null && y0 - e.touches[0].clientY > 24) leave(); }],
+  var y0 = null, ears = [["wheel", function (e) { hold(e); if (e.deltaY > 4) leave(); }], ["touchstart", function (e) { y0 = e.touches[0].clientY; if (!inUi(e)) e.stopImmediatePropagation(); if (bd.classList.contains("tap") && !inUi(e)) play(); }], ["touchmove", function (e) { hold(e); if (y0 !== null && y0 - e.touches[0].clientY > 24) leave(); }],
     ["keydown", function (e) { if (/^(ArrowDown|PageDown|End| |Escape)$/.test(e.key) && !(e.target.closest && e.target.closest("button,a"))) { hold(e); leave(); } }],
     ["click", function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a) setTimeout(finish, 340); }]];
   function inUi(e) { return e.target.closest && e.target.closest(".bd-ui,.nav,a"); }
   function hold(e) { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); }
   ears.forEach(function (x) { addEventListener(x[0], x[1], { capture: true, passive: false }); });
-  function off() { if (off.d) return; off.d = 1; ears.forEach(function (x) { removeEventListener(x[0], x[1], { capture: true }); }); document.removeEventListener("visibilitychange", seen); }
-  function seen() { if (!document.hidden && !out0 && state !== "end" && v.paused && state !== "wait") play(); }
+  function off() { if (off.d) return; off.d = 1; ears.forEach(function (x) { removeEventListener(x[0], x[1], { capture: true }); }); ["pointerup", "touchend", "click", "keydown"].forEach(function (n) { removeEventListener(n, touched, { capture: true }); }); document.removeEventListener("visibilitychange", seen); }
+  function seen() { if (document.hidden) { if (state === "play" && !run) v.pause(); return; } if ( !out0 && state !== "end" && v.paused && state !== "wait") play(); }
   document.addEventListener("visibilitychange", seen);
   skip.addEventListener("click", leave);
   go.addEventListener("click", play);
-  snd.addEventListener("click", function () { v.muted = !v.muted; v.volume = 1; snd.setAttribute("aria-pressed", String(!v.muted)); if (v.paused) play(); });
+  snd.addEventListener("click", function () {
+    ask = v.muted; tried = true; sound(ask); if (v.paused) play();
+    try { localStorage.setItem("tmlSnd", ask ? "1" : "0"); } catch (e) {} document.dispatchEvent(new CustomEvent("tml:sound", { detail: ask }));   // one choice for the whole site
+  });
 })();

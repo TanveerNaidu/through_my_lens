@@ -63,6 +63,7 @@
   /* ---------- waking up ---------- */
   ["pointerup", "touchend", "keydown", "click"].forEach(function (n) { addEventListener(n, function (e) { if (!(e.target.closest && e.target.closest(".tsn"))) wake(); }, { capture: true, passive: true }); });
   document.addEventListener("visibilitychange", function () { if (!ctx) return; if (document.hidden) ctx.suspend(); else wake(); });
+  document.addEventListener("tml:sound", function (e) { want = !!e.detail; if (want) wake(); paint(); });     /* the Sound button of the opening film */
   addEventListener("pageshow", function (e) { if (e.persisted && ctx) wake(); });
 
   /* ---------- colour, brightness, place ---------- */
