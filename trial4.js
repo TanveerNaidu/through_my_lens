@@ -57,7 +57,7 @@
   /* phones: every chapter's photos simply sit in the page and move with the finger, one to one. Nothing is pinned, swapped or snapped, so there is nothing to jump; the way they settle in is pure CSS (light.css, .fl-) */
   const FLOW = matchMedia(HAND).matches;
   const flow = (c) => { const n = c.photos.length, P = c.photos, full = LAYOUT[c.id] === "duo";
-    return `${full ? `<div class="fl-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>` : ""}<div class="fl">${P.map((p, i) => `<figure class="fl-i${full && !i ? " fl-first" : ""}">${full && !i ? "" : btn(p)}<figcaption class="fl-cap"><p class="cap-k">${esc(c.name)} — ${i + 1} / ${n}</p><h3 class="cap-t">${esc(p.t)}</h3>${p.story ? `<p class="cap-s">${esc(p.story)}</p>` : ""}${p.exif ? `<p class="cap-x">${esc(p.exif)}</p>` : ""}</figcaption></figure>`).join("")}</div>`; };
+    return `${full ? `<div class="fl-bg"><button type="button" data-gi="${P[0].gi}" aria-label="Open photo: ${esc(P[0].t)}"><img src="${P[0].src}" alt="${esc(P[0].alt || "")}" decoding="async" /></button></div>` : ""}${c.id === "india" ? `<div class="fl-bloom" aria-hidden="true">${[2, 1, 0, 3, 4, 5].filter((k) => P[k]).map((k, i) => btn(P[k]).replace("<button ", `<button tabindex="-1" `).replace("--ar:", `--i:${i};--ar:`)).join("")}</div>` : ""}<div class="fl">${P.map((p, i) => `<figure class="fl-i${full && !i ? " fl-first" : ""}">${full && !i ? "" : btn(p)}<figcaption class="fl-cap"><p class="cap-k">${esc(c.name)} — ${i + 1} / ${n}</p><h3 class="cap-t">${esc(p.t)}</h3>${p.story ? `<p class="cap-s">${esc(p.story)}</p>` : ""}${p.exif ? `<p class="cap-x">${esc(p.exif)}</p>` : ""}</figcaption></figure>`).join("")}</div>`; };
   /* wide scenery: an upright phone only ever sees the middle, so it gets just the middle (-m files) and unpacks a third as much */
   const CROP = FLOW && innerWidth / LOCK.l < 0.6; if (CROP) document.documentElement.classList.add("crop");   /* squarer screens (open foldables, tablets) see more of the sides and keep the full width */
   const pic = (k) => CROP ? `<picture><source srcset="${k}-m.webp" />` : "<picture>";
@@ -527,6 +527,15 @@
       } else if (L.type === "mosaic") {
         const r = rect(L.el), off = r.top + r.height / 2 - vh / 2;
         L.cols.forEach((col, kk) => { col.style.transform = mob || reduce ? "none" : `translate3d(0,${(off * [0, -0.16, 0.08][kk]).toFixed(1)}px,0)`; });
+      } else if (L.type === "depth" && L.c.id === "india") {
+        /* one photo in the middle, the others open behind it like petals. Every step of the scroll turns the flower a little: the middle one goes back to its place among them and the next comes forward. */
+        const pos = L.sp * (n - 1), top = rect(L.el).top, bud = reduce ? 1 : eio(clamp((vh * 0.5 - top) / (vh * 0.62))), T = performance.now() / 1000; setCap(L, clamp(Math.round(pos), 0, n - 1)); if (!reduce && top < vh && rect(L.el).bottom > 0) frame.busy = true;
+        L.items.forEach((el, j) => {
+          const d = Math.abs(j - pos), c = eio(clamp(1 - d)), a = (((j * 2) % n + (n % 2 ? 0 : Math.floor(j / (n / 2)))) / n) * Math.PI * 2 - 0.62 - pos * 0.2, o = bud * (1 - c), br = 1 + 0.014 * Math.sin(T * 0.8 + j * 1.3);
+          const x = vw * 0.085 + Math.cos(a) * vw * 0.285 * o * br, y = Math.sin(a) * vh * 0.25 * o * br + vh * (0.02 * o - 0.01), s = (0.35 + 0.51 * c) * (0.7 + 0.3 * Math.max(bud, c)), tilt = Math.cos(a) * Math.sin(a) * 16 * o + (j % 2 ? 1 : -1) * 1.1 * c + Math.cos(a) * 5 * o;
+          el.style.visibility = "visible"; el.style.zIndex = 10 + Math.round(c * 60) + (d < 1.5 ? 1 : 0); el.style.opacity = clamp(bud * 3 + c).toFixed(3);
+          el.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+        });
       } else {
         const D = 1100, zc = L.sp * (n - 1) * D; setCap(L, clamp(Math.round(L.sp * (n - 1)), 0, n - 1));
         L.items.forEach((el, j) => {
@@ -741,6 +750,7 @@
      Moving parts get their own graphics layer, but only in the sections on screen, so memory stays low; everything well off screen is let go completely (.far), because an iPhone closes a page that holds too much. */
   if (mobQ.matches) { const io = new IntersectionObserver((es) => es.forEach((e) => { e.target.classList.toggle("gpu", e.isIntersecting); e.target.classList.toggle("far", !e.isIntersecting); }), { rootMargin: "100% 0px" }); [hero, zoom, ntSec, rdS, eqS, ctS, $("#spectrum"), ...$$(".fl-i")].forEach((e) => e && io.observe(e)); }
 
+  if (FLOW && "IntersectionObserver" in window) { const b = $(".fl-bloom"); if (b) new IntersectionObserver((es) => { const e = es[es.length - 1]; b.classList.toggle("in", e.isIntersecting || e.boundingClientRect.top < 0); }, { rootMargin: "0px 0px -34% 0px" }).observe(b); }
   if (FLOW && !reduce && "IntersectionObserver" in window) { root.classList.add("flj"); const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -9% 0px" }); $$(".fl-i").forEach((el) => io.observe(el)); }
 
   /* ---------- intro ---------- */

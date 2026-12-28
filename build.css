@@ -71,3 +71,14 @@ html.film-on .nav{background:none}html.film-on .nav::before,html.film-on .nav::a
 }
 /* iPhones: this picture is cut as tall as the whole screen, but the page underneath ends at the visible part, so it used to let go early and slide up just before Johannesburg took over. It now holds until then. */
 .zm-pin{margin-bottom:calc(100*(var(--s,1svh) - var(--l,1lvh)))}
+/* Hyderabad on phones: six small prints open like a flower, then the photographs follow */
+.fl-bloom{--u:min(1vw,calc(.6*var(--s,1svh)));position:relative;overflow-x:clip;contain:layout;z-index:1;height:calc(var(--u)*158);pointer-events:none}
+.fl-bloom .print{--pw:calc(var(--u)*42);--ph:calc(var(--u)*47);--mat:4px;--a:calc(var(--i)*60deg - 100deg);position:absolute;left:50%;top:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) rotate(-10deg) scale(.42);transition:transform 1.15s cubic-bezier(.2,.9,.25,1) calc(var(--i)*55ms),opacity .4s ease-out calc(var(--i)*55ms)}
+.fl-bloom .print:first-child{--pw:calc(var(--u)*60);--ph:calc(var(--u)*66);z-index:2}
+.fl-bloom.in .print{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) translate(calc(cos(var(--a))*var(--u)*29),calc(sin(var(--a))*var(--u)*55)) rotate(calc(cos(var(--a))*7deg)) scale(1)}
+.fl-bloom.in .print:first-child{transform:translate(-50%,-50%) rotate(-1.5deg) scale(1)}
+.fl-bloom .print:nth-child(2){--a:-128deg}.fl-bloom .print:nth-child(3){--a:-52deg}.fl-bloom .print:nth-child(4){--a:20deg}.fl-bloom .print:nth-child(5){--a:90deg}.fl-bloom .print:nth-child(6){--a:162deg}
+.fl-bloom.in .print:nth-child(5){transform:translate(-50%,-50%) translate(calc(var(--u)*-13),calc(var(--u)*43)) rotate(-5deg) scale(1)}
+@media (prefers-reduced-motion:reduce){.fl-bloom .print{transition:none}}
+/* the ground carries on under the domes, so the setting sun never shows below them */
+.hy-land::after{content:"";position:absolute;left:-40%;right:-40%;top:calc(100% - 1px);height:70vh;background:#1a120d}
