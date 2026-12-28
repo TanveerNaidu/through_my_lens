@@ -1,4 +1,5 @@
-/* The sound of handling a camera, kept low. The photos of "Colour, brightness, place" pass like the clicks of a dial, changing the order turns the mode dial, a photo opens with a quiet shutter, buttons give a short press.
+/* The sound of handling a camera, kept low. The photos of "Colour, brightness, place" pass like the clicks of a dial, changing the order turns the mode dial, a photo opens with a quiet shutter, buttons and links give a short press.
+   In the full gallery every photo that passes is a click of the same dial, a new chapter a soft knock, and photos open with the shutter.
    Browsers only allow sound after the first tap, click or key, so nothing is heard before that. One switch (beside Colour, Brightness, Place, and in the footer) turns it all off, and that is remembered.
    VOL is the one number for how loud everything is. */
 (function () {
@@ -35,6 +36,9 @@
   }
   /* everything else: one at a time */
   function hit(name, g, rate, first) { if (!ctx || !want || document.hidden || filming() || (!first && ctx.state !== "running")) return; var t = now(); if (t - bigAt < 90) return; bigAt = t; play(name, g, (rate || 1) * (0.98 + Math.random() * 0.04)); }
+
+  /* on to the next photo: two quick clicks, like winding film */
+  function wound() { tickAt = bigAt = 0; tick(0.75); if (live()) play("d" + (last + 3) % 8, 0.5, 0.95, 0.055); bigAt = now(); }
 
   /* ---------- the switch ---------- */
   var css = document.createElement("style");
@@ -78,11 +82,15 @@
   var mm = $("#zmMm"), mm0 = mm && mm.textContent; watch(mm, { childList: true }, function () { if (mm.textContent !== mm0) { mm0 = mm.textContent; tick(0.26, 1.18); } });
   var af = $("#zmAf"), ok = "0"; watch(af, { attributes: true, attributeFilter: ["data-ok"] }, function () { var v = af.dataset.ok; if (v === "1" && ok !== "1") hit("lock", 0.6); ok = v; });
   var end = $("#contact"), locked = false; watch(end, { attributes: true, attributeFilter: ["class"] }, function () { var v = end.classList.contains("lock-on"); if (v && !locked) hit("lock", 0.6); locked = v; });
-  var no = $("#sgNow"), n0 = no && no.textContent; watch(no, { childList: true, characterData: true, subtree: true }, function () { if (no.textContent !== n0) { n0 = no.textContent; tick(0.5); } });
+  var no = $("#sgNow"), n0 = no && no.textContent, cat = $("#sgCat"), c0 = cat && cat.textContent, moved = -9999;
+  if (no) ["wheel", "touchstart", "touchmove", "keydown", "pointerdown", "scroll"].forEach(function (n) { addEventListener(n, function () { moved = now(); }, { passive: true, capture: true }); });
+  watch(no, { childList: true, characterData: true, subtree: true }, function () { if (no.textContent !== n0) { n0 = no.textContent; if (now() - moved < 900) tick(0.6); } });
+  watch(cat, { childList: true, characterData: true, subtree: true }, function () { if (cat.textContent !== c0) { c0 = cat.textContent; if (now() - moved < 1200) { bigAt = 0; hit("place", 0.7); } } });
+  var pos = $(".eg-pos"), p0 = "", ep = $(".eg-lb"); watch(pos, { childList: true, characterData: true, subtree: true }, function () { if (pos.textContent !== p0) { p0 = pos.textContent; if (ep.classList.contains("open")) wound(); } });
 
   /* ---------- photos and buttons ---------- */
   var box = $("#lb"); function eg() { return document.querySelector(".eg-lb"); } function st(e) { return !e || e.hidden ? 0 : e.classList.contains("open") ? 2 : 1; }
-  document.addEventListener("tml:show", function () { if (box && box.hidden) hit("shut", 0.95); else { tickAt = bigAt = 0; tick(0.75); if (live()) play("d" + (last + 3) % 8, 0.5, 0.95, 0.055); bigAt = now(); } });
+  document.addEventListener("tml:show", function () { if (box && box.hidden) hit("shut", 0.95); else wound(); });
   document.addEventListener("tml:close", function () { hit("close", 0.7); });
   addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("a,button"); if (e.target.closest && e.target.closest(".tsn,.bd-ui")) return; var a = st(eg()); if (!b && !a) return;

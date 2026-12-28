@@ -1,4 +1,4 @@
-/* The opening film: the camera builds itself, turns to face the visitor, and the page goes into its lens. The blades snap shut inside it, the title slides in, in the dark, and the panel slides up like the loader always did.
+/* The opening film: the camera builds itself, turns to face the visitor, and the page goes into its lens. The blades snap shut inside it, the title slides in, in the dark; then the title goes and the shutter opens on the hero.
    It plays once, by itself: the loader's orange bar rises, opens into a frame, and the sensor lights up inside it. A scroll, a swipe or Skip goes straight to the lens. Afterwards it is removed and its memory given back. */
 (function () {
   "use strict";
@@ -12,7 +12,7 @@
   if (no) { bd.remove(); return; }
 
   var tall = matchMedia("(max-aspect-ratio:1/1)").matches, VW = tall ? 720 : 1600, VH = tall ? 1480 : 900;
-  var SNAP = 22.3, CUT = 23.1, HIT = 23.22, HIT2 = 23.36, up = 25.9;      // seconds, the same as in the sound: just before the blades shut, the dark, the two lines of the title start to rise, the panel going up
+  var SNAP = 23.08, CUT = 23.88, HIT = 24.00, HIT2 = 24.14, up = 26.23;      // seconds, the same as in the sound: just before the blades shut, the dark, the two lines of the title start to rise, the title goes and the shutter opens
   var CHIP = tall ? .161 : .47;                                         // the sensor in the first picture, as a share of its height
   var T = window.TML_BUILD = { shut: true }, state = "wait", since = 0, out0 = 0, fr = null, intro = document.getElementById("intro");
   var clamp = function (x, a, b) { return Math.max(a, Math.min(b, x)); }, ease = function (x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -41,7 +41,7 @@
   else { var mo = new MutationObserver(function () { if (document.body.classList.contains("ready")) { mo.disconnect(); start(); } }); mo.observe(document.body, { attributes: true, attributeFilter: ["class"] }); }
 
   function open() { if (T.shut) { T.shut = false; pin.classList.remove("shut"); document.dispatchEvent(new Event("tml:build")); } }
-  // The page is free again as soon as the panel starts to rise.
+  // The page is free again just before the shutter opens: that work is done while the title stands still, so that nothing hesitates once the blades move.
   function free() { if (free.d) return; free.d = 1; open(); off(); root.classList.remove("film-on", "film-cut"); bd.style.pointerEvents = "none"; }
   function finish() {
     if (state === "end") return; state = "end"; free(); unframe(200);
@@ -50,7 +50,7 @@
   // Someone who wants to go on gets the shutter and the title at once, and a shorter look at it.
   function leave() {
     if (state === "wait" || state === "leave" || state === "end" || v.currentTime >= SNAP) return;
-    unframe(200); up = 25; var at = SNAP, ok = false; for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= at && v.buffered.end(i) >= at + 1) ok = true;
+    unframe(200); up = CUT + 1.9; var at = SNAP, ok = false; for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= at && v.buffered.end(i) >= at + 1) ok = true;
     state = "leave"; bd.classList.add("over"); v.style.transition = "opacity .16s"; v.style.opacity = 0;
     if (ok && !bd.classList.contains("tap")) setTimeout(function () { v.currentTime = at; v.style.opacity = 1; if (v.paused) play(); }, 160); else { bd.classList.remove("tap"); v.pause(); out0 = performance.now() + 160; }
   }
@@ -76,16 +76,37 @@
     if (t < HIT - .05) return;
     if (!ttl) title();
     [HIT, HIT2].forEach(function (T, i) { var k = clamp((t - T) / 1.15, 0, 1), e = 1 - Math.pow(1 - k, 5); ttl.children[i].firstChild.style.transform = "translate3d(0," + (135 * (1 - e)).toFixed(2) + "%,0)"; });      // each line slides up out of its own edge, as in the loader, and settles slowly
-    if (t > up) {
-      free(); var k = clamp((t - up) / 1.05, 0, 1), e = k < .5 ? 8 * k * k * k * k : 1 - Math.pow(2 - 2 * k, 4) / 2;
-      film.style.transform = "translate3d(0," + (-101 * e).toFixed(2) + "%,0)"; ttl.style.transform = "translate3d(0," + (14 * e).toFixed(2) + "%,0)"; ttl.style.opacity = (1 - .6 * e).toFixed(3);
+    if (t > up - .32) { free(); if (!cv) iris(0, 0); }
+    if (t < up) return;
+    // The title leaves the way it came, and the light finds the blades in front of it.
+    [0, .07].forEach(function (w, i) { var k = clamp((t - up - w) / .4, 0, 1); if (k) ttl.children[i].firstChild.style.transform = "translate3d(0," + (-125 * k * k * k).toFixed(2) + "%,0)"; });
+    iris(clamp((t - up - .12) / .34, 0, 1), clamp((t - up - .34) / .98, 0, 1));
+    if (t > up + .3 && !ending.go) { ending.go = 1; pin.classList.add("reveal"); setTimeout(function () { pin.classList.remove("reveal"); }, 3200); }
+  }
+  // Nine blades, like the ones in the camera. Each edge of the opening runs on outwards as the edge of a blade, so the blades always meet. lit: how far the light has come up on them, open: 0 shut, 1 gone past the corners.
+  var cv = null, cx = null, cw = 0, ch = 0;
+  function iris(lit, open) {
+    if (!cv) { cv = document.createElement("canvas"); cv.className = "bd-iris"; cv.setAttribute("aria-hidden", "true"); film.insertBefore(cv, ttl); v.style.visibility = "hidden"; var q = Math.min(window.devicePixelRatio || 1, film.offsetWidth > 1100 ? 1.25 : 1.5); cw = cv.width = Math.round(film.offsetWidth * q); ch = cv.height = Math.round(film.offsetHeight * q); cx = cv.getContext("2d"); film.style.background = "none"; }
+    var N = 9, e = open < .5 ? 4 * open * open * open : 1 - Math.pow(-2 * open + 2, 3) / 2, far = Math.hypot(cw, ch), R = e * far * .5 / Math.cos(Math.PI / N) * 1.04, th = -.35 - 1.15 * e, X = cw / 2, Y = ch / 2, i, p = [], a, m = function (g) { return Math.round(g * lit); };
+    cx.clearRect(0, 0, cw, ch); if (open >= 1) return;
+    for (i = 0; i <= N + 1; i++) { a = th + i * 2 * Math.PI / N; p.push([X + Math.cos(a) * R, Y + Math.sin(a) * R, Math.cos(a + Math.PI / 2 + Math.PI / N), Math.sin(a + Math.PI / 2 + Math.PI / N)]); }
+    for (i = 0; i < N; i++) {
+      var A = p[i], B = p[i + 1], x = B[0], y = B[1], g = cx.createRadialGradient(X, Y, R, X, Y, R + far * .5), k = .5 + .5 * Math.cos(th + i * 2 * Math.PI / N + 2.2), t0 = 15 + 30 * k, t1 = 7 + 9 * k;
+      g.addColorStop(0, "rgb(" + m(t0) + "," + m(t0 * .97) + "," + m(t0 * .95) + ")"); g.addColorStop(.55, "rgb(" + m(t1) + "," + m(t1 * .96) + "," + m(t1 * .94) + ")"); g.addColorStop(1, "rgb(" + m(4) + "," + m(4) + "," + m(4) + ")");
+      cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + A[2] * far * 1.6, y + A[3] * far * 1.6); cx.lineTo(x + B[2] * far * 1.6, y + B[3] * far * 1.6); cx.closePath(); cx.fillStyle = g; cx.fill(); cx.strokeStyle = g; cx.lineWidth = 1.2; cx.stroke();
+    }
+    // the bright line where each blade ends, and the shadow it lays on the next
+    for (i = 0; i < N; i++) {
+      var C = p[i], D = p[i + 1], ex = C[0] + C[2] * far * 1.4, ey = C[1] + C[3] * far * 1.4, w = cw / film.offsetWidth, l = cx.createLinearGradient(C[0], C[1], C[0] + C[2] * far * .6, C[1] + C[3] * far * .6);
+      l.addColorStop(0, "rgba(255,238,222," + (.5 * lit).toFixed(3) + ")"); l.addColorStop(.35, "rgba(255,238,222," + (.16 * lit).toFixed(3) + ")"); l.addColorStop(1, "rgba(255,238,222,0)");
+      cx.beginPath(); cx.moveTo(C[0], C[1]); cx.lineTo(ex, ey); cx.strokeStyle = l; cx.lineWidth = 1.3 * w; cx.stroke();
     }
   }
   function step(now) {
     if (state === "end") return;
     var t = clock(now); if (fr && t > .16) unframe(520);
     if (t >= CUT) ending(t);
-    if (t >= up + 1.1) return finish();
+    if (t >= up + 1.36) return finish();
     if (!out0 && (v.error || (state === "play" && v.readyState < 2 && now - since > 9000))) { unframe(200); state = "leave"; bd.classList.add("over"); out0 = now; }                // the film can't come: the title still does
     requestAnimationFrame(step);
   }
