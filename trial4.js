@@ -531,8 +531,10 @@
         /* one photo in the middle, the others open behind it like petals. Every step of the scroll turns the flower a little: the middle one goes back to its place among them and the next comes forward. */
         const pos = L.sp * (n - 1), top = rect(L.el).top, bud = reduce ? 1 : eio(clamp((vh * 0.5 - top) / (vh * 0.62))), T = performance.now() / 1000; setCap(L, clamp(Math.round(pos), 0, n - 1)); if (!reduce && top < vh && rect(L.el).bottom > 0) frame.busy = true;
         L.items.forEach((el, j) => {
-          const d = Math.abs(j - pos), c = eio(clamp(1 - d)), a = (((j * 2) % n + (n % 2 ? 0 : Math.floor(j / (n / 2)))) / n) * Math.PI * 2 - 0.62 - pos * 0.2, o = bud * (1 - c), br = 1 + 0.014 * Math.sin(T * 0.8 + j * 1.3);
-          const x = vw * 0.085 + Math.cos(a) * vw * 0.285 * o * br, y = Math.sin(a) * vh * 0.25 * o * br + vh * (0.02 * o - 0.01), s = (0.35 + 0.51 * c) * (0.7 + 0.3 * Math.max(bud, c)), tilt = Math.cos(a) * Math.sin(a) * 16 * o + (j % 2 ? 1 : -1) * 1.1 * c + Math.cos(a) * 5 * o;
+          /* every print has a place of its own round the middle one, three each side, and never touches another. Sizes follow the photo's shape, so tall and wide ones carry the same weight */
+          const ow = el.offsetWidth || 1, oh = el.offsetHeight || 1, big = Math.min(vw * 0.335 / ow, vh * 0.55 / oh), wee = Math.min(vw * 0.135 / ow, vh * 0.2 / oh);
+          const d = Math.abs(j - pos), c = eio(clamp(1 - d)), S = [[0.268, -0.268], [-0.268, 0.258], [0.338, 0], [-0.268, -0.268], [0.268, 0.258], [-0.338, 0]][j % 6], o = bud * (1 - c), br = 1 + 0.01 * Math.sin(T * 0.8 + j * 1.3);
+          const x = vw * 0.06 + S[0] * vw * o * br, y = S[1] * vh * o * br + vh * 0.066, s = wee + (big - wee) * Math.max(c, (1 - bud) * 0.12), tilt = S[0] * S[1] * 34 * o + (j % 2 ? 1 : -1) * 0.8;
           el.style.visibility = "visible"; el.style.zIndex = 10 + Math.round(c * 60) + (d < 1.5 ? 1 : 0); el.style.opacity = clamp(bud * 3 + c).toFixed(3);
           el.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg) scale(${s.toFixed(4)})`;
         });

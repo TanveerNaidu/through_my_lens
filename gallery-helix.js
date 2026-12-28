@@ -26,10 +26,10 @@ const FOV = 36 * PI / 180, EYE = 6.6; let W = 1, H = 1, hw = 1, hh = 1, tall = 0
 
 /* ---------- the helix. d: how far a print is from the front one (0 is the front), t: seconds ---------- */
 const DRIFT = .085, place = (i, d, t, n) => {
-  const R = mix(2.3, 1.14, tall), y = -d * mix(.25, .285, tall), a = d * mix(.65, .74, tall), front = exp(-d * d * 1.8), sway = .05 * sin(y * .7 + t * .3);
+  const R = mix(clamp(hw * 1.24, 2.8, 5.4), 1.14, tall), y = -d * mix(.27, .285, tall), a = d * mix(.5, .74, tall), front = exp(-d * d * 1.8), sway = .05 * sin(y * .7 + t * .3);
   /* above and below, prints sink into the ground colour, so the words always stand on a plain surface */
-  const lo = mix(-1.3, -.62, tall), up = mix(1.42, 1.75, tall), edge = max(smooth(lo, lo - .5, y), smooth(up, up + .5, y));
-  return { p: [sin(a) * R + sway, y, cos(a) * R - R + .5 + .34 * front], q: euler(a, -.035, .018 * sin(t * .4 + i)), s: mix(1.14, .84, tall) * (1 + .07 * front), k: .26 / R, a: smooth(n / 2, n / 2 - 2, abs(d)), fog: max(edge, smooth(.15, -4.4, cos(a) * R - R + .5) * .68) };
+  const lo = mix(-1.05, -.62, tall), up = mix(1.42, 1.75, tall), edge = max(smooth(lo, lo - .5, y), smooth(up, up + .5, y));
+  return { p: [sin(a) * R + sway, y, cos(a) * R - R + .5 + .34 * front], q: euler(a, -.035, .018 * sin(t * .4 + i)), s: mix(1.5, .84, tall) * (1 + .07 * front), k: .26 / R, a: smooth(n / 2, n / 2 - 2, abs(d)), fog: max(edge, smooth(.15, -4.4, cos(a) * R - R + .5) * .68) };
 };
 
 /* ---------- drawing ---------- */
@@ -86,7 +86,7 @@ function step(dt) {
     if (jump) { [p.x, p.y, p.z] = to; p.vx = p.vy = p.vz = 0; p.q = q; p.a = 0; }
     if (over === i && opened < 0) { to = [to[0], to[1], to[2] + .22]; sc *= 1.03; fog *= .5; }
     if (opened >= 0) {
-      if (i === opened) { const [cw, ch] = cardSize(p), z = 2.1, v = (EYE - z) / EYE, fit = min(hw * v * mix(1.2, 1.82, tall) / cw, hh * v * mix(1.5, 1.18, tall) / ch); to = [0, hh * v * mix(-.02, .16, tall), z]; q = euler(mx * .05, my * .04); sc = fit; k = 0; a = 1; fog = 0; }
+      if (i === opened) { const [cw, ch] = cardSize(p), z = 2.1, v = (EYE - z) / EYE, fit = min(hw * v * mix(1.13, 1.82, tall) / cw, hh * v * mix(1.5, 1.18, tall) / ch); to = [0, hh * v * mix(-.02, .16, tall), z]; q = euler(mx * .05, my * .04); sc = fit; k = 0; a = 1; fog = 0; }
       else { to = [to[0] * 1.3, to[1] * 1.2, to[2] - 1.6]; fog = max(fog, .8); }
     }
     const o = p.om; for (let j = 0; j < sub; j++) { spring(p, "x", "vx", to[0], o, 1, h); spring(p, "y", "vy", to[1], o, 1, h); spring(p, "z", "vz", to[2], o, 1, h); spring(p, "s", "vs", sc, o, 1, h); }
@@ -94,7 +94,7 @@ function step(dt) {
     /* stiff paper: it gives a little when the helix is turned fast, and is still again at once */
     const l = back(p.q, [p.vx, p.vy, p.vz]), lim = (v, m) => m * Math.tanh(v / m); spring(p, "k", "vk", k + lim(l[2] * .035, .13), 12, 1, dt); spring(p, "by", "vby", lim(l[2] * .012 + abs(l[1]) * .006, .045), 12, 1, dt);
   });
-  const g = opened >= 0 ? [.3 * (1 - tall), 0] : [.27 * (1 - tall), mix(.1, .2, tall)], e = 1 - exp(-dt * 4); at[0] += (g[0] - at[0]) * e; at[1] += (g[1] - at[1]) * e;
+  const g = opened >= 0 ? [.33 * (1 - tall), 0] : [-.03 * (1 - tall), mix(.17, .2, tall)], e = 1 - exp(-dt * 4); at[0] += (g[0] - at[0]) * e; at[1] += (g[1] - at[1]) * e;
   const now = mod(round(s), N); if (opened < 0 && now !== cur) tell(now);
 }
 
