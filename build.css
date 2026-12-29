@@ -70,7 +70,9 @@ html.film-on .nav{background:none}html.film-on .nav::before,html.film-on .nav::a
 .hy-sun{--d:min(46svh,84vw);left:calc(58% - var(--d));top:calc(17svh - var(--d)*.5)}
 }
 /* iPhones: this picture is cut as tall as the whole screen, but the page underneath ends at the visible part, so it used to let go early and slide up just before Johannesburg took over. It now holds until then. */
-.zm-pin{margin-bottom:calc(100*(var(--s,1svh) - var(--l,1lvh)))}
+/* the photo and the Johannesburg scene swap places while both are still pinned: a quarter of a screen of overlap either side, so neither can slip a few pixels on the frame they change */
+.zm-pin{margin-bottom:calc(100*(var(--s,1svh) - var(--l,1lvh)) - 25*var(--s,1svh))}
+.jc{display:flow-root}.jc>#jo{margin-top:calc(-25*var(--s,1svh));margin-bottom:calc(25*var(--s,1svh) - 100*var(--l,1lvh))}
 /* Hyderabad on phones: six small prints open like a flower, then the photographs follow */
 .fl-bloom{--u:min(1vw,calc(.6*var(--s,1svh)));position:relative;overflow-x:clip;contain:layout;z-index:1;height:calc(var(--u)*158);pointer-events:none}
 .fl-bloom .print{--pw:calc(var(--u)*42);--ph:calc(var(--u)*47);--mat:4px;--a:calc(var(--i)*60deg - 100deg);position:absolute;left:50%;top:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) rotate(-10deg) scale(.42);transition:transform 1.15s cubic-bezier(.2,.9,.25,1) calc(var(--i)*55ms),opacity .4s ease-out calc(var(--i)*55ms)}
@@ -85,3 +87,6 @@ html.film-on .nav{background:none}html.film-on .nav::before,html.film-on .nav::a
 /* phones: the menu leads to the full gallery; contact is where the page ends */
 @media (max-width:560px){.nav-links .nav-wide{display:inline-flex!important}.nav-links a[href="#contact"]{display:none}.nav{gap:8px}.nav a{font-size:12px;letter-spacing:.07em;white-space:nowrap}.nav-links a{padding:0 9px}.nav-links a.nav-wide{padding-right:0}}
 @media (max-width:359px){.nav a,.nav-links a{font-size:11px;letter-spacing:.02em}.nav-links a{padding:0 6px}}
+/* Hyderabad: the photos in the background wear the evening's amber, so the one in focus stands out in full colour */
+#india .tn,.fl-bloom .print:not(:first-child){--t:1;background:color-mix(in oklab,var(--mat-c),#8a5226 calc(var(--t)*78%))}
+#india .tn img,.fl-bloom .print:not(:first-child) img{filter:grayscale(var(--t)) brightness(calc(1 - var(--t)*.5)) sepia(var(--t)) saturate(calc(1 + var(--t)*1.35)) hue-rotate(calc(var(--t)*-13deg))}
