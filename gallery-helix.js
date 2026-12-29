@@ -3,6 +3,110 @@
    Scroll, drag, swipe or use the arrow keys to turn it; a tap opens a photo where it is. The chapters along the bottom are shortcuts. */
 (() => {
 "use strict";
+/* phones get every photograph on one page instead: two columns, numbered, tap to open and swipe through. Nothing of the helix runs there */
+if (matchMedia("(max-width:700px),(max-height:500px) and (pointer:coarse)").matches) { grid(); return; }
+function grid() {
+    const PHOTOS = window.TML_PHOTOS || [], N = PHOTOS.length, elNow = document.getElementById("sgNow"); document.getElementById("tot").textContent = N;
+    const setSS = (img, src, sizes) => { const ss = window.TML_SS ? window.TML_SS(src) : ""; if (ss) { img.sizes = sizes; img.srcset = ss; } };
+    document.documentElement.classList.add("sg-grid");
+    const wrap = document.createElement("main");
+    wrap.className = "eg-wrap";
+    const flow = document.createElement("div");
+    flow.className = "eg-flow";
+    wrap.appendChild(flow);
+    document.body.appendChild(wrap);
+
+    const ROW = 8, GAP = 8;   /* must match .eg-flow in gallery.html */
+    const tiles = [];
+    PHOTOS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "eg-item";
+      b.setAttribute("aria-label", "Open " + p.t + " — " + p.c);
+      const img = document.createElement("img");
+      setSS(img, p.src, "50vw");
+      img.src = p.src; img.alt = p.a || p.t;
+      img.loading = i < 4 ? "eager" : "lazy";
+      img.decoding = "async";
+      const cap = document.createElement("span");
+      cap.className = "eg-cap";
+      cap.innerHTML = '<span class="no">/ ' + String(i + 1).padStart(2, "0") + '</span><span class="t"></span>';
+      cap.querySelector(".t").textContent = p.t;
+      b.appendChild(img); b.appendChild(cap);
+      b.addEventListener("click", () => openView(i, b));
+      flow.appendChild(b);
+      tiles.push({ el: b, img: img, ar: window.TML_AR ? window.TML_AR(p.src) : 0 });
+    });
+
+    /* span from the known aspect ratio right away, so unloaded tiles hold their space and lazy-loading works */
+    const size = (t) => {
+      const w = t.img.naturalWidth, h = t.img.naturalHeight, ar = w && h ? w / h : t.ar;
+      if (!ar) return;
+      t.el.style.gridRowEnd = "span " + Math.ceil((t.el.clientWidth / ar + GAP) / (ROW + GAP));
+    };
+    tiles.forEach(size);
+    tiles.forEach((t) => { if (t.img.complete && t.img.naturalWidth) size(t); else t.img.addEventListener("load", () => size(t)); });
+    let rt;
+    window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => tiles.forEach(size), 120); });
+
+    /* reveal + live counter (the frame crossing the middle of the screen) */
+    const rev = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); rev.unobserve(en.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    const mid = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) elNow.textContent = String(tiles.findIndex((t) => t.el === en.target) + 1).padStart(2, "0"); }), { rootMargin: "-48% 0px -48% 0px" });
+    tiles.forEach((t) => { rev.observe(t.el); mid.observe(t.el); });
+
+    /* ---- full-screen viewer ---- */
+    const lb = document.createElement("div");
+    lb.className = "eg-lb";
+    lb.hidden = true;
+    lb.setAttribute("role", "dialog");
+    lb.setAttribute("aria-modal", "true");
+    lb.setAttribute("aria-label", "Photo viewer");
+    lb.innerHTML =
+      '<button type="button" class="eg-x" aria-label="Close photo">✕</button>' +
+      '<figure class="eg-fig"><img alt="" /><figcaption><span class="k"></span><span class="t"></span><span class="m"></span></figcaption></figure>' +
+      '<button type="button" class="eg-nav eg-prev" aria-label="Previous photo">←</button>' +
+      '<span class="eg-pos"></span>' +
+      '<button type="button" class="eg-nav eg-next" aria-label="Next photo">→</button>';
+    document.body.appendChild(lb);
+    const lImg = lb.querySelector("img"), lK = lb.querySelector(".k"), lT = lb.querySelector("figcaption .t"), lM = lb.querySelector(".m"), lPos = lb.querySelector(".eg-pos");
+    let cur = 0, from = null, ht = 0;
+    const show = (i) => {
+      cur = (i + N) % N;
+      const p = PHOTOS[cur];
+      lImg.classList.remove("on");
+      lImg.onload = () => lImg.classList.add("on");
+      lImg.removeAttribute("srcset"); setSS(lImg, p.src, "100vw");
+      lImg.src = p.src; lImg.alt = p.a || p.t;
+      if (lImg.complete && lImg.naturalWidth) lImg.classList.add("on");
+      lK.textContent = p.c; lT.textContent = p.t; lM.textContent = p.m || "";
+      lPos.textContent = String(cur + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0");
+    };
+    function openView(i, btn) {
+      clearTimeout(ht); from = btn; show(i);
+      lb.hidden = false; document.documentElement.style.overflow = "hidden";
+      requestAnimationFrame(() => lb.classList.add("open"));
+    }
+    const closeView = () => {
+      lb.classList.remove("open"); document.documentElement.style.overflow = "";
+      ht = setTimeout(() => { lb.hidden = true; }, 300);
+      if (from) from.focus({ preventScroll: true });
+    };
+    lb.querySelector(".eg-x").addEventListener("click", closeView);
+    lb.querySelector(".eg-prev").addEventListener("click", () => show(cur - 1));
+    lb.querySelector(".eg-next").addEventListener("click", () => show(cur + 1));
+    lb.addEventListener("click", (e) => { if (e.target === lb) closeView(); });
+    window.addEventListener("keydown", (e) => {
+      if (lb.hidden) return;
+      if (e.key === "Escape") closeView(); else if (e.key === "ArrowLeft") show(cur - 1); else if (e.key === "ArrowRight") show(cur + 1);
+    });
+    let sx = 0, sy = 0;
+    lb.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) show(cur + (dx < 0 ? 1 : -1));
+      else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) closeView();   /* swipe down to close */
+    }, { passive: true });
+}
 const $ = (s) => document.getElementById(s), canvas = $("c"), gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
 /* an old browser without WebGL 2 gets the photographs as a plain page */
 if (!gl) { const m = document.createElement("main"); m.className = "plain"; window.TML_PHOTOS.forEach((p) => { const f = document.createElement("figure"), i = new Image(), c = document.createElement("figcaption"); i.src = p.src; i.alt = p.a || p.t; i.loading = "lazy"; c.textContent = p.t + ", " + p.c; f.append(i, c); m.append(f); }); document.body.classList.add("flat"); document.body.append(m); return; }
