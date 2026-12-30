@@ -130,10 +130,10 @@ const FOV = 36 * PI / 180, EYE = 6.6; let W = 1, H = 1, hw = 1, hh = 1, tall = 0
 
 /* ---------- the helix. d: how far a print is from the front one (0 is the front), t: seconds ---------- */
 const DRIFT = .085, place = (i, d, t, n) => {
-  const R = mix(clamp(hw * 1.24, 2.8, 5.4), 1.14, tall), y = -d * mix(.27, .285, tall), a = d * mix(.5, .74, tall), front = exp(-d * d * 1.8), sway = .05 * sin(y * .7 + t * .3);
+  const R = mix(clamp(hw * 1.24, 2.8, 5.4), 1.14, tall), y = -d * mix(.225, .285, tall), a = d * mix(.5, .74, tall), front = exp(-d * d * 1.8), sway = .05 * sin(y * .7 + t * .3);
   /* above and below, prints sink into the ground colour, so the words always stand on a plain surface */
-  const lo = mix(-1.05, -.62, tall), up = mix(1.42, 1.75, tall), edge = max(smooth(lo, lo - .5, y), smooth(up, up + .5, y));
-  return { p: [sin(a) * R + sway, y, cos(a) * R - R + .5 + .34 * front], q: euler(a, -.035, .018 * sin(t * .4 + i)), s: mix(1.5, .84, tall) * (1 + .07 * front), k: .26 / R, a: smooth(n / 2, n / 2 - 2, abs(d)), fog: max(edge, smooth(.15, -4.4, cos(a) * R - R + .5) * .68) };
+  const lo = mix(-1.05, -.62, tall), up = mix(1.5, 1.9, tall), far = cos(a) * R - R + .5, ys = y * EYE / (EYE - far), edge = max(smooth(lo, lo - .5, ys), smooth(up, up + .5, ys));
+  return { p: [sin(a) * R + sway, y, cos(a) * R - R + .5 + .34 * front], q: euler(a, -.035, .018 * sin(t * .4 + i)), s: mix(1.5, .84, tall) * (1 + .07 * front), k: .26 / R, a: smooth(n / 2, n / 2 - 2, abs(d)), fog: max(edge, smooth(.15, -5.5, far) * mix(.3, .3, tall)) };
 };
 
 /* ---------- drawing ---------- */
@@ -156,7 +156,7 @@ void main(){
   vec3 N = normalize(n) * (gl_FrontFacing ? 1. : -1.); float l = max(0., dot(N, normalize(vec3(-.35, .62, .85)))), sheen = pow(max(0., dot(N, normalize(vec3(.28, .5, 1.05)))), 26.);
   vec3 paper = vec3(.925, .905, .87), c;
   if (gl_FrontFacing) { vec2 u = (k / (h - mat) * .5) * crop + .5; u.y = 1. - u.y; vec3 p = mix(tint, texture(tx, u, blur).rgb, look.y); float in1 = smoothstep(mat - aa, mat + aa, d); c = mix(paper, p, in1); c = c * (.56 + .5 * l) + sheen * .055; }
-  else { vec2 u = (k / (h - mat) * .5) * crop + .5; u.y = 1. - u.y; vec3 p = mix(tint, texture(tx, u, 1.2).rgb, look.y); float g1 = dot(p, vec3(.3, .55, .15)), in1 = smoothstep(mat - aa, mat + aa, d); c = mix(paper * .42, mix(vec3(g1), p, .35) * vec3(1., .96, .9) * .5, in1) * (.5 + .6 * l); }     // from behind, the photo shows through the paper
+  else { vec2 u = (k / (h - mat) * .5) * crop + .5; u.y = 1. - u.y; vec3 p = mix(tint, texture(tx, u, 1.2).rgb, look.y); float g1 = dot(p, vec3(.3, .55, .15)), in1 = smoothstep(mat - aa, mat + aa, d); c = mix(paper * .6, mix(vec3(g1), p, .72) * vec3(1., .97, .93) * .8, in1) * (.62 + .5 * l); }     // from behind, the photo shows through the paper
   c = mix(c, GROUND, look.z); o = vec4(c, edge * look.x); }`;
 
 const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -183,22 +183,23 @@ const spring = (o, key, v, to, w, z, dt) => { const x = o[key], f = o[v], a = w 
 
 function step(dt) {
   time += dt; if (opened < 0 && !drag && !calm && performance.now() - idle > 1400) target += DRIFT * dt;
-  s += (target - s) * (1 - exp(-dt * 8)); mx += (cx - mx) * (1 - exp(-dt * 5)); my += (cy - my) * (1 - exp(-dt * 5));
+  s += (target - s) * (1 - exp(-dt * (opened >= 0 ? 3.4 : 8)));   /* with a photo open the helix turns slowly enough to be watched */
+  mx += (cx - mx) * (1 - exp(-dt * 5)); my += (cy - my) * (1 - exp(-dt * 5));
   const sub = max(1, Math.ceil(dt / .009)), h = dt / sub;
   P.forEach((p, i) => {
     const d = near(i), g = place(i, d, time, N), jump = p.d !== undefined && abs(d - p.d) > N / 2; p.d = d; let { p: to, q, s: sc, k, a, fog } = g;
     if (jump) { [p.x, p.y, p.z] = to; p.vx = p.vy = p.vz = 0; p.q = q; p.a = 0; }
     if (over === i && opened < 0) { to = [to[0], to[1], to[2] + .22]; sc *= 1.03; fog *= .5; }
     if (opened >= 0) {
-      if (i === opened) { const [cw, ch] = cardSize(p), z = 2.1, v = (EYE - z) / EYE, fit = min(hw * v * mix(1.13, 1.82, tall) / cw, hh * v * mix(1.5, 1.18, tall) / ch); to = [0, hh * v * mix(-.02, .16, tall), z]; q = euler(mx * .05, my * .04); sc = fit; k = 0; a = 1; fog = 0; }
-      else { to = [to[0] * 1.3, to[1] * 1.2, to[2] - 1.6]; fog = max(fog, .8); }
+      if (i === opened) { const [cw, ch] = cardSize(p), z = 2.1, v = (EYE - z) / EYE, fit = min(hw * v * mix(1.06, 1.72, tall) / cw, hh * v * mix(1.42, 1.06, tall) / ch); to = [hw * v * mix(.33, 0, tall), hh * v * mix(-.16, .0, tall), z]; q = euler(mx * .05, my * .04); sc = fit; k = 0; a = 1; fog = 0; }
+      else { to = [to[0] * 1.04, to[1] * 1.04, to[2] - .55]; fog = max(fog, .26) + (1 - fog) * .08; }   /* the rest stay in view, a little back and out of focus */
     }
     const o = p.om; for (let j = 0; j < sub; j++) { spring(p, "x", "vx", to[0], o, 1, h); spring(p, "y", "vy", to[1], o, 1, h); spring(p, "z", "vz", to[2], o, 1, h); spring(p, "s", "vs", sc, o, 1, h); }
     p.q = nlerp(p.q, q, 1 - exp(-dt * o * .9)); p.a += (a - p.a) * (1 - exp(-dt * 7)); p.fog += (fog - p.fog) * (1 - exp(-dt * 7)); p.on += ((p.tex ? 1 : 0) - p.on) * (1 - exp(-dt * 6));
     /* stiff paper: it gives a little when the helix is turned fast, and is still again at once */
     const l = back(p.q, [p.vx, p.vy, p.vz]), lim = (v, m) => m * Math.tanh(v / m); spring(p, "k", "vk", k + lim(l[2] * .035, .13), 12, 1, dt); spring(p, "by", "vby", lim(l[2] * .012 + abs(l[1]) * .006, .045), 12, 1, dt);
   });
-  const g = opened >= 0 ? [.33 * (1 - tall), 0] : [-.03 * (1 - tall), mix(.17, .2, tall)], e = 1 - exp(-dt * 4); at[0] += (g[0] - at[0]) * e; at[1] += (g[1] - at[1]) * e;
+  const g = [-.03 * (1 - tall), mix(.17, .2, tall)], e = 1 - exp(-dt * 4); at[0] += (g[0] - at[0]) * e; at[1] += (g[1] - at[1]) * e;
   const now = mod(round(s), N); if (opened < 0 && now !== cur) tell(now);
 }
 
@@ -237,7 +238,7 @@ function tell(i) {
 /* turn to a photo by the shorter way round */
 const go = (i) => { let d = mod(i - target, N); if (d > N / 2) d -= N; target += d; idle = performance.now() + 2500; };
 const box = $("lb"), say = (n) => document.dispatchEvent(new Event(n));
-function open(i) { if (opened < 0) { say("tml:show"); box.hidden = false; } else say("tml:show"); opened = i; document.body.classList.add("open"); tell(i); sharp(i); }
+function open(i) { if (opened < 0) { say("tml:show"); box.hidden = false; } else say("tml:show"); opened = i; go(i); document.body.classList.add("open"); tell(i); sharp(i); }
 function close() { if (opened < 0) return; let d = mod(opened - s, N); if (d > N / 2) d -= N; target = s + d; opened = -1; idle = performance.now(); document.body.classList.remove("open"); box.hidden = true; say("tml:close"); }
 /* phones show the small pictures; bigger screens get the next size up for the prints near the front */
 async function middle(p) { if (small || p.mid || p.wantMid || !p.m2) return; p.wantMid = true; try { p.mid = texture(await load(p.m2)); mids.push(p); if (mids.length > 16) { const o = mids.shift(); gl.deleteTexture(o.mid); o.mid = null; o.wantMid = false; } } catch (e) { p.wantMid = false; } }
