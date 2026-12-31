@@ -90,3 +90,6 @@ html.film-on .nav{background:none}html.film-on .nav::before,html.film-on .nav::a
 /* Hyderabad: the photos in the background wear the evening's amber, so the one in focus stands out in full colour */
 #india .tn,.fl-bloom .print:not(:first-child){--t:1;background:color-mix(in oklab,var(--mat-c),#8a5226 calc(var(--t)*78%))}
 #india .tn img,.fl-bloom .print:not(:first-child) img{filter:grayscale(var(--t)) brightness(calc(1 - var(--t)*.5)) sepia(var(--t)) saturate(calc(1 + var(--t)*1.35)) hue-rotate(calc(var(--t)*-13deg))}
+/* Hue, luminescence, realm: a longer page, so each one turns more slowly under the scroll */
+@media (prefers-reduced-motion:no-preference){.lt{height:calc(690*var(--s,1svh))}
+@media (max-width:860px) and (max-aspect-ratio:3/2),(max-width:1100px) and (orientation:portrait) and (pointer:coarse){.lt{height:calc(530*var(--s,1svh))}}}
